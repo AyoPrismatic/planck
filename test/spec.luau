@@ -492,7 +492,7 @@ test("jabby/errors-are-reported", function()
 	eq(#select(2, next(jabby.system_frames)), 1)
 end)
 
-known("jabby/bug/startup-systems-are-paused-once", "upstream bug: they are marked as changed again on every call of every system", function()
+test("jabby/bug/startup-systems-are-paused-once", function()
 	local scheduler, jabby, _, system = debugged()
 	scheduler:addSystem(system("start"), Phase.Startup):addSystem(system("a"))
 	scheduler:runAll()
@@ -502,7 +502,7 @@ known("jabby/bug/startup-systems-are-paused-once", "upstream bug: they are marke
 	eq(next(jabby.system_data_updated), nil)
 end)
 
-known("jabby/bug/system-removes-itself", "upstream bug: the startup check runs with an id that is gone", function()
+test("jabby/bug/system-removes-itself", function()
 	local scheduler, _, log, system = debugged()
 	local function once()
 		scheduler:removeSystem(once)

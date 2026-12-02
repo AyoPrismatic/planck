@@ -1,7 +1,7 @@
 {
-	"passed": 46,
+	"passed": 48,
 	"failed": 0,
-	"known_failures": 2,
+	"known_failures": 0,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -49,7 +49,7 @@
 		{"id": "jabby/pausing", "status": "pass"},
 		{"id": "jabby/startup-systems-are-shown-as-paused", "status": "pass"},
 		{"id": "jabby/errors-are-reported", "status": "pass"},
-		{"id": "jabby/bug/startup-systems-are-paused-once", "status": "known_failure", "note": "upstream bug: they are marked as changed again on every call of every system"},
-		{"id": "jabby/bug/system-removes-itself", "status": "known_failure", "note": "upstream bug: the startup check runs with an id that is gone"}
+		{"id": "jabby/bug/startup-systems-are-paused-once", "status": "pass"},
+		{"id": "jabby/bug/system-removes-itself", "status": "pass"}
 	]
 }

@@ -85,27 +85,31 @@ function Plugin:build(scheduler: any)
 		end
 	)
 
-	local STARTUP_PHASES = { "PreStartup", "Startup", "PostStartup" }
+	local STARTUP_PHASES =
+		{ PreStartup = true, Startup = true, PostStartup = true }
+	-- startup systems that ran, but are not shown as paused yet
 	local startupSystems = {}
 
 	scheduler:_addHook(scheduler.Hooks.SystemCall, function(args: HookArgs)
 		local id = systemToId[args.system.system]
+		local nextFn = args.nextFn
 
 		return function()
-			for _id, _ in startupSystems do
-				jabbyScheduler:set_system_data(_id, {
-					paused = true,
-				})
+			for startupId in startupSystems do
+				startupSystems[startupId] = nil
+
+				if jabbyScheduler.valid_system_ids[startupId] then
+					jabbyScheduler:set_system_data(startupId, {
+						paused = true,
+					})
+				end
 			end
 
-			jabbyScheduler:run(id, function()
-				args.nextFn()
+			jabbyScheduler:run(id, nextFn)
 
-				local phase = tostring(args.system.phase)
-				if table.find(STARTUP_PHASES, phase) then
-					startupSystems[id] = true
-				end
-			end)
+			if STARTUP_PHASES[tostring(args.system.phase)] then
+				startupSystems[id] = true
+			end
 		end
 	end)
 
