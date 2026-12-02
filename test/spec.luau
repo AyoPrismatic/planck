@@ -725,7 +725,7 @@ known("planck/bug/event-groups-run-in-order", "hash order", function()
 	eq(take(log), "1 2 3 4 5 6 7 8 9 10 11 12")
 end)
 
-known("planck/bug/edit-without-a-phase", "the system is lost", function()
+test("planck/bug/edit-without-a-phase", function()
 	local scheduler, log, system = logged()
 	local a = system("a")
 	scheduler:addSystem(a)

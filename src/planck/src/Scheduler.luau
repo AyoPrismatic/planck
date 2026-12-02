@@ -658,8 +658,8 @@ function Scheduler:editSystem(system, newPhase)
 	)
 
 	assert(
-		newPhase and self._phaseToSystems[newPhase] ~= nil or true,
-		"Phase never initialized before using Scheduler:editSystem(_, Phase)"
+		isPhase(newPhase),
+		"Unknown phase passed to Scheduler:editSystem(_, unknown)"
 	)
 
 	-- a copy, the phase can be running
