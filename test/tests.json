@@ -1,7 +1,7 @@
 {
-	"passed": 58,
+	"passed": 60,
 	"failed": 0,
-	"known_failures": 11,
+	"known_failures": 9,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -52,8 +52,8 @@
 		{"id": "jabby/bug/startup-systems-are-paused-once", "status": "pass"},
 		{"id": "jabby/bug/system-removes-itself", "status": "pass"},
 		{"id": "planck/bug/removed-systems-are-freed", "status": "pass"},
-		{"id": "planck/bug/edit-a-system-of-the-running-phase", "status": "known_failure", "note": "runs twice"},
-		{"id": "planck/bug/systems-added-after-a-removal-run", "status": "known_failure", "note": "missed in a startup phase"},
+		{"id": "planck/bug/edit-a-system-of-the-running-phase", "status": "pass"},
+		{"id": "planck/bug/systems-added-after-a-removal-run", "status": "pass"},
 		{"id": "planck/system-removes-and-adds-itself", "status": "pass"},
 		{"id": "planck/bug/hooks-that-yield", "status": "pass"},
 		{"id": "planck/bug/replace-keeps-conditions-of-both", "status": "known_failure", "note": "overwritten"},

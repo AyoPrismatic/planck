@@ -250,13 +250,33 @@ function Scheduler:runPhase(phase)
 
 	hooks.phaseBegan(self, phase)
 
-	if not self._phaseToSystems[phase] then
-		self._phaseToSystems[phase] = {}
+	local phaseToSystems = self._phaseToSystems
+	local systems = phaseToSystems[phase]
+	if not systems then
+		systems = {}
+		phaseToSystems[phase] = systems
 	end
 
-	for _, system in self._phaseToSystems[phase] do
-		if self._systemInfo[system] then
+	local systemInfo = self._systemInfo
+
+	-- A removal replaces the list of the phase
+	for _, system in systems do
+		local current = phaseToSystems[phase]
+		if
+			systemInfo[system]
+			and (current == systems or table.find(current, system))
+		then
 			self:runSystem(system)
+		end
+	end
+
+	-- and what was added after it is only in the new list
+	local current = phaseToSystems[phase]
+	if current ~= systems then
+		for _, system in current do
+			if systemInfo[system] and not table.find(systems, system) then
+				self:runSystem(system)
+			end
 		end
 	end
 end
