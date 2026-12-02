@@ -142,6 +142,10 @@ local DependencyGraph = {}
 DependencyGraph.__index = DependencyGraph
 
 function DependencyGraph:getOrderedList(): { any }?
+	if self.orderedList then
+		return self.orderedList
+	end
+
 	local orderedList = {}
 
 	local topologicalSort = self.matrix:topologicalSort()
@@ -153,7 +157,22 @@ function DependencyGraph:getOrderedList(): { any }?
 		table.insert(orderedList, self.nodes[i])
 	end
 
+	self.orderedList = orderedList
 	return orderedList
+end
+
+--- The index of a node that gets a new edge, it is added if it's new.
+function DependencyGraph:_getIndex(node): number
+	self.orderedList = nil
+
+	local i = table.find(self.nodes, node)
+	if not i then
+		table.insert(self.nodes, node)
+		self.matrix:extend()
+		i = #self.nodes
+	end
+
+	return i
 end
 
 function DependencyGraph:insertBefore(node, beforeNode)
@@ -161,15 +180,9 @@ function DependencyGraph:insertBefore(node, beforeNode)
 		error("Node not found in DependencyGraph:insertBefore(_, unknown)")
 	end
 
-	local j = table.find(self.nodes, node)
-	if not j then
-		table.insert(self.nodes, node)
-		j = #self.nodes
-	end
-
+	local j = self:_getIndex(node)
 	local i = table.find(self.nodes, beforeNode)
 
-	self.matrix:extend()
 	self.matrix:setEdge(j, i, 1)
 
 	return self
@@ -180,15 +193,9 @@ function DependencyGraph:insertAfter(node, afterNode)
 		error("Node not found in DependencyGraph:insertAfter(_, unknown)")
 	end
 
-	local j = table.find(self.nodes, node)
-	if not j then
-		table.insert(self.nodes, node)
-		j = #self.nodes
-	end
-
+	local j = self:_getIndex(node)
 	local i = table.find(self.nodes, afterNode)
 
-	self.matrix:extend()
 	self.matrix:setEdge(i, j, 1)
 
 	return self
@@ -200,6 +207,7 @@ function DependencyGraph:insert(node)
 	local j = #self.nodes
 
 	self.matrix:extend()
+	self.orderedList = nil
 
 	if i ~= 0 then
 		self.matrix:setEdge(i, j, 1)
