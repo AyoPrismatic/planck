@@ -1,7 +1,7 @@
 {
-	"passed": 38,
+	"passed": 39,
 	"failed": 0,
-	"known_failures": 3,
+	"known_failures": 2,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -40,7 +40,7 @@
 		{"id": "planck/bug/system-removes-itself", "status": "pass"},
 		{"id": "planck/bug/run-inside-a-system", "status": "known_failure", "note": "upstream bug: the one system thread is busy, the outer system is closed as `yielded`"},
 		{"id": "planck/bug/same-error-twice", "status": "known_failure", "note": "upstream bug: the thread is created in two places, so the tracebacks differ"},
-		{"id": "planck/bug/circular-event-group", "status": "known_failure", "note": "upstream bug: the event callback goes on with nil"},
+		{"id": "planck/bug/circular-event-group", "status": "pass"},
 		{"id": "planck/on-event-keeps-nil-arguments", "status": "pass"},
 		{"id": "planck/many-events-are-collected-in-order", "status": "pass"},
 		{"id": "runservice/phases-run-on-their-events", "status": "pass"}

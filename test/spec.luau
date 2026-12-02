@@ -328,7 +328,7 @@ known("planck/bug/same-error-twice", "upstream bug: the thread is created in two
 	eq(#H.takeErrors(), 1)
 end)
 
-known("planck/bug/circular-event-group", "upstream bug: the event callback goes on with nil", function()
+test("planck/bug/circular-event-group", function()
 	local scheduler = logged()
 	local a, b = Phase.new("a"), Phase.new("b")
 	local bindable = H.instance("BindableEvent", "Circle")

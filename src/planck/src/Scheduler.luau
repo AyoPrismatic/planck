@@ -334,7 +334,7 @@ function Scheduler:runAll()
 	for identifier, dependencyGraph in self._eventDependencyGraphs do
 		local orderedList = dependencyGraph:getOrderedList()
 		assert(
-			orderedDefaults,
+			orderedList,
 			`Event Group '{identifier}' contains a circular dependency, check your Pipelines/Phases`
 		)
 		for _, dependency in orderedList do
@@ -801,6 +801,8 @@ function Scheduler:_scheduleEvent(instance, event, identifier)
 				)
 				recentLogs[err] = true
 			end
+
+			return
 		end
 
 		for _, dependency in orderedList do
