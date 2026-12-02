@@ -337,7 +337,11 @@ function Scheduler:run(dependent)
 		error("No dependent specified in Scheduler:run(_)")
 	end
 
-	self:runPipeline(Pipeline.Startup)
+	-- its run condition allows it once
+	if not self._started then
+		self._started = true
+		self:runPipeline(Pipeline.Startup)
+	end
 
 	local systemFn = getSystem(dependent)
 	if systemFn then
