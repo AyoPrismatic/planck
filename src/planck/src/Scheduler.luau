@@ -286,8 +286,9 @@ function Scheduler:run(dependent)
 
 	self:runPipeline(Pipeline.Startup)
 
-	if getSystem(dependent) then
-		self:runSystem(dependent)
+	local systemFn = getSystem(dependent)
+	if systemFn then
+		self:runSystem(systemFn)
 	elseif isPhase(dependent) then
 		self:runPhase(dependent)
 	elseif isPipeline(dependent) then
@@ -657,12 +658,12 @@ function Scheduler:removeSystem(system)
 	table.remove(systems, index)
 	self._systemInfo[systemFn] = nil
 
-	if self._runIfConditions[system] then
-		for _, condition in self._runIfConditions[system] do
-			self:_removeCondition(system, condition)
+	if self._runIfConditions[systemFn] then
+		for _, condition in self._runIfConditions[systemFn] do
+			self:_removeCondition(systemFn, condition)
 		end
 
-		self._runIfConditions[system] = nil
+		self._runIfConditions[systemFn] = nil
 	end
 
 	hooks.systemRemove(self, systemInfo)

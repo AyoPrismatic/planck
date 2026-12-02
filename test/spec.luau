@@ -273,7 +273,7 @@ test("planck/bug/replace-keeps-the-run-conditions", function()
 	eq(take(log), "new")
 end)
 
-known("planck/bug/system-tables", "upstream bug: run() and removeSystem() use the table itself as the key", function()
+test("planck/bug/system-tables", function()
 	local scheduler, log, system = logged()
 	local bindable = H.instance("BindableEvent", "E")
 	local connected = bindable.Event
