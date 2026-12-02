@@ -52,7 +52,7 @@ local function systemCall(scheduler, hookName, systemInfo, nextFn)
 	if hooks then
 		for _, hook in hooks do
 			nextFn = hook({
-				scheduler = nil,
+				scheduler = scheduler,
 				system = systemInfo,
 				nextFn = nextFn,
 			})
@@ -74,11 +74,14 @@ local function systemError(scheduler, systemInfo, err)
 
 	if hooks then
 		for _, hook in hooks do
-			hook({
+			local success, hookErr = pcall(hook, {
 				scheduler = scheduler,
 				system = systemInfo,
 				error = err,
 			})
+			if not success then
+				warn("Unexpected error in hook:", hookErr)
+			end
 		end
 	end
 end

@@ -517,7 +517,7 @@ end)
 
 -- From the Opus 5.5 review of the fixed state ------------------------------------------------------
 
-known("planck/bug/removed-systems-are-freed", "leak", function()
+test("planck/bug/removed-systems-are-freed", function()
 	local scheduler = logged()
 	local weak = setmetatable({}, { __mode = "v" })
 	for i = 1, 20 do
@@ -590,7 +590,7 @@ test("planck/system-removes-and-adds-itself", function()
 	eq(take(log), "again")
 end)
 
-known("planck/bug/hooks-that-yield", "index nil", function()
+test("planck/bug/hooks-that-yield", function()
 	local scheduler, log, system = logged()
 	local a, b = Phase.new("a"), Phase.new("b")
 	local one, two = H.instance("BindableEvent", "One"), H.instance("BindableEvent", "Two")
@@ -634,7 +634,7 @@ known("planck/bug/one-condition-counts-once", "checked twice", function()
 	eq(take(log), "new")
 end)
 
-known("planck/bug/error-hooks-that-throw", "stops the frame", function()
+test("planck/bug/error-hooks-that-throw", function()
 	local scheduler, log, system = logged()
 	scheduler:_addHook("SystemError", function()
 		error("hook")
@@ -651,7 +651,7 @@ known("planck/bug/error-hooks-that-throw", "stops the frame", function()
 	eq(string.find(errors[1], "boom", 1, true) ~= nil, true)
 end)
 
-known("planck/bug/runner-closed-from-outside", "the system is skipped silently", function()
+test("planck/bug/runner-closed-from-outside", function()
 	local scheduler, log = logged()
 	local thread
 	scheduler:addSystem(function()
@@ -736,7 +736,7 @@ known("planck/bug/edit-without-a-phase", "the system is lost", function()
 	eq(take(log), "a")
 end)
 
-known("planck/bug/condition-removes-its-system", "stops the frame", function()
+test("planck/bug/condition-removes-its-system", function()
 	local scheduler, log, system = logged()
 	local a = system("a")
 	scheduler:addSystem(a):addRunCondition(a, function()
@@ -751,7 +751,7 @@ known("planck/bug/condition-removes-its-system", "stops the frame", function()
 	end)
 end)
 
-known("planck/bug/errors-that-are-tables", "error in error handling", function()
+test("planck/bug/errors-that-are-tables", function()
 	local scheduler = logged()
 	local seen
 	scheduler:_addHook("SystemError", function(info)
@@ -770,7 +770,7 @@ known("planck/bug/errors-that-are-tables", "error in error handling", function()
 	eq(string.find(seen, "custom error", 1, true) ~= nil, true, seen)
 end)
 
-known("planck/bug/call-hooks-get-the-scheduler", "nil", function()
+test("planck/bug/call-hooks-get-the-scheduler", function()
 	local scheduler, _, system = logged()
 	local seen
 	scheduler:_addHook("SystemCall", function(info)
@@ -782,7 +782,7 @@ known("planck/bug/call-hooks-get-the-scheduler", "nil", function()
 	eq(seen, scheduler)
 end)
 
-known("planck/bug/a-hook-calls-twice", "resumes the yielded system", function()
+test("planck/bug/a-hook-calls-twice", function()
 	local scheduler, log = logged()
 	scheduler:_addHook("SystemCall", function(info)
 		return function()

@@ -57,6 +57,14 @@ end
 function Scheduler:_addHook(hook, fn)
 	assert(self._hooks[hook], `Unknown Hook: {hook}`)
 	table.insert(self._hooks[hook], fn)
+
+	if
+		hook == hooks.Hooks.SystemCall
+		or hook == hooks.Hooks.InnerSystemCall
+		or hook == hooks.Hooks.OuterSystemCall
+	then
+		self._hasCallHooks = true
+	end
 end
 
 --- @method getDeltaTime
@@ -86,10 +94,6 @@ function Scheduler:_handleLogs(systemInfo, now)
 		systemInfo.recentLogs = {}
 	end
 
-	if #systemInfo.logs == 0 then
-		return
-	end
-
 	local name = debug.info(systemInfo.system, "n")
 
 	for _, logMessage in systemInfo.logs do
@@ -106,26 +110,55 @@ function Scheduler:_handleLogs(systemInfo, now)
 end
 
 local function traceback(e)
-	return debug.traceback(e)
+	return debug.traceback(if type(e) == "string" then e else tostring(e))
 end
+
+--- What a runner yields when its system is done, a system that yields can't have it
+local DONE = {}
 
 --- A thread that runs systems, to notice when one yields
 local function createRunner(scheduler)
-	local runner = { yielded = false, success = nil, err = nil, thread = nil }
-
-	runner.thread = coroutine.create(function()
+	local runner = coroutine.create(function()
+		local success, err
 		while true do
-			local system = coroutine.yield()
-			runner.yielded = true
-			runner.success, runner.err =
+			local system = coroutine.yield(DONE, success, err)
+			success, err =
 				xpcall(system, traceback, table.unpack(scheduler._vargs))
-			runner.yielded = false
 		end
 	end)
 
-	coroutine.resume(runner.thread)
+	coroutine.resume(runner)
 
 	return runner
+end
+
+local function callSystem(scheduler, systemInfo)
+	local runner = scheduler._idleRunner
+	-- a system can keep the thread and close it later
+	if not runner or coroutine.status(runner) == "dead" then
+		runner = createRunner(scheduler)
+	end
+	-- a system which runs the scheduler needs another one
+	scheduler._idleRunner = nil
+
+	local resumed, done, success, err =
+		coroutine.resume(runner, systemInfo.system)
+
+	if done == DONE then
+		scheduler._idleRunner = runner
+		if success then
+			return
+		end
+	elseif not resumed then
+		err = debug.traceback(runner, tostring(done))
+	else
+		local source, line = debug.info(runner, 1, "sl")
+		err = debug.traceback(runner, `{source}:{line}: System yielded`, 2)
+		coroutine.close(runner)
+	end
+
+	table.insert(systemInfo.logs, err)
+	hooks.systemError(scheduler, systemInfo, err)
 end
 
 --- The functions which call a system, through the hooks around it
@@ -133,27 +166,7 @@ local function createCalls(scheduler, systemInfo)
 	local calls = {}
 
 	function calls.system()
-		local runner = scheduler._runner
-		runner.success = nil
-		coroutine.resume(runner.thread, systemInfo.system)
-
-		if runner.success == false then
-			local err = runner.err
-			table.insert(systemInfo.logs, err)
-			hooks.systemError(scheduler, systemInfo, err)
-			return
-		end
-
-		if runner.yielded then
-			local source, line = debug.info(runner.thread, 1, "sl")
-			local err = debug.traceback(
-				runner.thread,
-				`{source}:{line}: System yielded`,
-				2
-			)
-			table.insert(systemInfo.logs, err)
-			hooks.systemError(scheduler, systemInfo, err)
-		end
+		callSystem(scheduler, systemInfo)
 	end
 
 	function calls.hooked()
@@ -172,66 +185,62 @@ local function createCalls(scheduler, systemInfo)
 end
 
 function Scheduler:runSystem(system)
-	if self:_canRun(system) == false then
+	local systemInfo = self._systemInfo[system]
+
+	if
+		self._runIfConditions[system]
+		and (
+			self:_canRun(system) == false
+			or self._systemInfo[system] ~= systemInfo -- a condition removed it
+		)
+	then
 		return
 	end
 
-	local systemInfo = self._systemInfo[system]
 	local now = os.clock()
 
 	systemInfo.deltaTime = now - (systemInfo.lastTime or now)
 	systemInfo.lastTime = now
-
-	local calls = self._calls[systemInfo]
-	if not calls then
-		calls = createCalls(self, systemInfo)
-		self._calls[systemInfo] = calls
-	end
-
-	-- a system which runs the scheduler keeps its own runner
-	local outerRunner = self._runner
-	local runner = self._idleRunner or createRunner(self)
-	self._idleRunner = nil
-	self._runner = runner
 
 	if now - timeLastLogged > 10 then
 		timeLastLogged = now
 		recentLogs = {}
 	end
 
-	local schedulerHooks = self._hooks
-	local call = calls.outer
-	if
-		#schedulerHooks.OuterSystemCall == 0
-		and #schedulerHooks.InnerSystemCall == 0
-	then
-		call = if #schedulerHooks.SystemCall == 0
-			then calls.system
-			else calls.hooked
-	end
+	if self._hasCallHooks then
+		-- on the info itself: a weak table can't free values that lead to their key
+		local calls = systemInfo._calls
+		if not calls then
+			calls = createCalls(self, systemInfo)
+			systemInfo._calls = calls
+		end
 
-	local success, err: string? = pcall(call)
-	if not success and not recentLogs[err] then
-		task.spawn(error, err, 0)
-		warn(
-			`Planck: Error occurred while running hooks, this error will be ignored for 10 seconds`
+		local schedulerHooks = self._hooks
+		local success, err: string? = pcall(
+			if #schedulerHooks.OuterSystemCall == 0
+					and #schedulerHooks.InnerSystemCall == 0
+				then calls.hooked
+				else calls.outer
 		)
-		hooks.systemError(
-			self,
-			systemInfo,
-			`Error occurred while running hooks: {err}`
-		)
-		recentLogs[err] = true
-	end
-
-	self._runner = outerRunner
-	if runner.yielded then
-		coroutine.close(runner.thread)
+		if not success and not recentLogs[err] then
+			task.spawn(error, err, 0)
+			warn(
+				`Planck: Error occurred while running hooks, this error will be ignored for 10 seconds`
+			)
+			recentLogs[err] = true
+			hooks.systemError(
+				self,
+				systemInfo,
+				`Error occurred while running hooks: {err}`
+			)
+		end
 	else
-		self._idleRunner = runner
+		callSystem(self, systemInfo)
 	end
 
-	self:_handleLogs(systemInfo, now)
+	if #systemInfo.logs > 0 then
+		self:_handleLogs(systemInfo, now)
+	end
 end
 
 function Scheduler:runPhase(phase)
@@ -903,7 +912,7 @@ function Scheduler:cleanup()
 	end
 
 	if self._idleRunner then
-		coroutine.close(self._idleRunner.thread)
+		coroutine.close(self._idleRunner)
 		self._idleRunner = nil
 	end
 
@@ -937,8 +946,6 @@ function Scheduler.new(...)
 	self._runIfConditions = {}
 
 	self._plugins = {}
-
-	self._calls = setmetatable({}, { __mode = "k" })
 
 	setmetatable(self, Scheduler)
 
