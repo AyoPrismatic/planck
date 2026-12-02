@@ -1,7 +1,7 @@
 {
-	"passed": 67,
+	"passed": 69,
 	"failed": 0,
-	"known_failures": 2,
+	"known_failures": 0,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -69,8 +69,8 @@
 		{"id": "planck/bug/errors-that-are-tables", "status": "pass"},
 		{"id": "planck/bug/call-hooks-get-the-scheduler", "status": "pass"},
 		{"id": "planck/bug/a-hook-calls-twice", "status": "pass"},
-		{"id": "jabby/bug/replace-keeps-paused", "status": "known_failure", "note": "unpaused"},
-		{"id": "jabby/bug/added-twice-is-listed-once", "status": "known_failure", "note": "ghost entry"},
+		{"id": "jabby/bug/replace-keeps-paused", "status": "pass"},
+		{"id": "jabby/bug/added-twice-is-listed-once", "status": "pass"},
 		{"id": "jabby/edited-system-keeps-running", "status": "pass"}
 	]
 }

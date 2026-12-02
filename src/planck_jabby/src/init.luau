@@ -37,6 +37,8 @@ function Plugin:build(scheduler: any)
 	local jabbyScheduler = Jabby.scheduler.create()
 
 	local systemToId = {}
+	-- what the SystemCall hook returned for a system, and for what
+	local runs: { [number]: { nextFn: any, phase: any, run: () -> () } } = {}
 
 	for systemFn, systemInfo in scheduler._systemInfo do
 		local id = jabbyScheduler:register_system({
@@ -50,6 +52,12 @@ function Plugin:build(scheduler: any)
 	scheduler:_addHook(
 		scheduler.Hooks.SystemAdd,
 		function(info: SystemsAddRemove)
+			local added = systemToId[info.system.system]
+			if added then
+				jabbyScheduler:remove_system(added)
+				runs[added] = nil
+			end
+
 			local id = jabbyScheduler:register_system({
 				name = info.system.name,
 				phase = tostring(info.system.phase),
@@ -62,8 +70,10 @@ function Plugin:build(scheduler: any)
 	scheduler:_addHook(
 		scheduler.Hooks.SystemRemove,
 		function(info: SystemsAddRemove)
-			jabbyScheduler:remove_system(systemToId[info.system.system])
+			local id = systemToId[info.system.system]
+			jabbyScheduler:remove_system(id)
 			systemToId[info.system.system] = nil
+			runs[id] = nil
 		end
 	)
 
@@ -73,15 +83,14 @@ function Plugin:build(scheduler: any)
 			local newSystem = info.new.system
 			local oldSystem = info.old.system
 
-			jabbyScheduler:remove_system(systemToId[oldSystem])
+			local id = systemToId[oldSystem]
 			systemToId[oldSystem] = nil
+			systemToId[newSystem] = id
 
-			local id = jabbyScheduler:register_system({
+			jabbyScheduler:set_system_data(id, {
 				name = info.new.name,
 				phase = tostring(info.new.phase),
 			})
-
-			systemToId[newSystem] = id
 		end
 	)
 
@@ -90,27 +99,44 @@ function Plugin:build(scheduler: any)
 	-- startup systems that ran, but are not shown as paused yet
 	local startupSystems = {}
 
+	local function pauseStartupSystems()
+		for startupId in startupSystems do
+			startupSystems[startupId] = nil
+
+			if jabbyScheduler.valid_system_ids[startupId] then
+				jabbyScheduler:set_system_data(startupId, {
+					paused = true,
+				})
+			end
+		end
+	end
+
 	scheduler:_addHook(scheduler.Hooks.SystemCall, function(args: HookArgs)
 		local id = systemToId[args.system.system]
 		local nextFn = args.nextFn
+		local phase = args.system.phase
 
-		return function()
-			for startupId in startupSystems do
-				startupSystems[startupId] = nil
+		local last = runs[id]
+		if last and last.nextFn == nextFn and last.phase == phase then
+			return last.run
+		end
 
-				if jabbyScheduler.valid_system_ids[startupId] then
-					jabbyScheduler:set_system_data(startupId, {
-						paused = true,
-					})
-				end
+		local isStartup = STARTUP_PHASES[tostring(phase)]
+
+		local function run()
+			if next(startupSystems) then
+				pauseStartupSystems()
 			end
 
 			jabbyScheduler:run(id, nextFn)
 
-			if STARTUP_PHASES[tostring(args.system.phase)] then
+			if isStartup then
 				startupSystems[id] = true
 			end
 		end
+
+		runs[id] = { nextFn = nextFn, phase = phase, run = run }
+		return run
 	end)
 
 	Jabby.register({

@@ -800,7 +800,7 @@ test("planck/bug/a-hook-calls-twice", function()
 	eq(take(log), "start start")
 end)
 
-known("jabby/bug/replace-keeps-paused", "unpaused", function()
+test("jabby/bug/replace-keeps-paused", function()
 	local scheduler, jabby, log, system = debugged()
 	local a, b = system("a"), system("b")
 	scheduler:addSystem({ system = a, name = "a" })
@@ -811,7 +811,7 @@ known("jabby/bug/replace-keeps-paused", "unpaused", function()
 	eq(take(log), "")
 end)
 
-known("jabby/bug/added-twice-is-listed-once", "ghost entry", function()
+test("jabby/bug/added-twice-is-listed-once", function()
 	local scheduler, jabby, _, system = debugged()
 	local a = { system = system("a"), name = "a" }
 	scheduler:addSystem(a):addSystem(a)
