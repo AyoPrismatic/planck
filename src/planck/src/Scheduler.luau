@@ -412,7 +412,8 @@ function Scheduler:insert(dependency, instance, event)
 	end
 
 	if isPhase(dependency) then
-		self._phaseToSystems[dependency] = {}
+		self._phaseToSystems[dependency] = self._phaseToSystems[dependency]
+			or {}
 		hooks.phaseAdd(self, dependency)
 	end
 
@@ -452,7 +453,7 @@ function Scheduler:insertAfter(dependent, after)
 	dependencyGraph:insertAfter(dependent, after)
 
 	if isPhase(dependent) then
-		self._phaseToSystems[dependent] = {}
+		self._phaseToSystems[dependent] = self._phaseToSystems[dependent] or {}
 		hooks.phaseAdd(self, dependent)
 	end
 
@@ -492,7 +493,7 @@ function Scheduler:insertBefore(dependent, before)
 	dependencyGraph:insertBefore(dependent, before)
 
 	if isPhase(dependent) then
-		self._phaseToSystems[dependent] = {}
+		self._phaseToSystems[dependent] = self._phaseToSystems[dependent] or {}
 		hooks.phaseAdd(self, dependent)
 	end
 

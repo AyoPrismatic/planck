@@ -235,7 +235,7 @@ test("planck/hooks", function()
 	eq(take(log), "SystemRemove")
 end)
 
-known("planck/bug/phase-inserted-after-its-systems", "upstream bug: insert() clears the systems of the phase", function()
+test("planck/bug/phase-inserted-after-its-systems", function()
 	local scheduler, log, system = logged()
 	local a, b, c = Phase.new("a"), Phase.new("b"), Phase.new("c")
 	scheduler:addSystem(system("a"), a):addSystem(system("b"), b):addSystem(system("c"), c)
