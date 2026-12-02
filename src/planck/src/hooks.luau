@@ -105,6 +105,10 @@ end
 
 local function phaseBegan(scheduler, phase)
 	local hooks = scheduler._hooks[scheduler.Hooks.PhaseBegan]
+	if #hooks == 0 then
+		return
+	end
+
 	local info = {
 		scheduler = scheduler,
 		phase = phase,
