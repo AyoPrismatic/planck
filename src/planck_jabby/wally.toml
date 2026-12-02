@@ -3,7 +3,7 @@ name = "yetanotherclown/planck-jabby"
 description = "A Plugin for Planck, adding support for the Jabby debugger."
 license = "MIT"
 authors = ["YetAnotherClown"]
-version = "0.3.0-rc.2"
+version = "0.2.0"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 homepage = "https://yetanotherclown.github.io/planck"
@@ -16,5 +16,4 @@ Jest = "jsdotlua/jest@3.6.1-rc.2"
 JestGlobals = "jsdotlua/jest-globals@3.6.1-rc.2"
 
 [dependencies]
-Planck = "yetanotherclown/planck@^0.3.0-rc.2"
-Jabby = "alicesaidhi/jabby@0.5.1"
+Jabby = "alicesaidhi/jabby@0.3.0"
