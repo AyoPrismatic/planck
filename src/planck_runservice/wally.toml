@@ -1,13 +1,13 @@
 [package]
-name = "yetanotherclown/planck-runservice"
-description = "A Plugin for Planck, adding default Phases for Roblox's RunService."
+name = "ayoprismatic/planck-runservice"
+description = "AI-improved fork of Planck RunService (YetAnotherClown/planck). Changes were made with AI assistance; not affiliated with or endorsed by the upstream author."
 license = "MIT"
-authors = ["YetAnotherClown"]
-version = "0.2.0"
+authors = ["YetAnotherClown (original Planck)", "AyoPrismatic (fork, AI-assisted improvements)"]
+version = "1.0.0"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 homepage = "https://yetanotherclown.github.io/planck"
-repository = "https://github.com/yetanotherclown/planck"
+repository = "https://github.com/AyoPrismatic/planck"
 
 exclude = [
     "tests",
@@ -27,4 +27,4 @@ Jest = "jsdotlua/jest@3.6.1-rc.2"
 JestGlobals = "jsdotlua/jest-globals@3.6.1-rc.2"
 
 [dependencies]
-Planck = "yetanotherclown/planck@0.2.0"
+Planck = "ayoprismatic/planck@^1.0.0"

@@ -5,10 +5,25 @@
 local process = require("@lune/process")
 local H = require("../harness")
 H.env.server, H.env.client = true, true
+H.service("SharedTableRegistry", nil, {
+	GetSharedTable = function()
+		return {}
+	end,
+})
+H.globals.SharedTable = {
+	increment = function(t, key, by)
+		t[key] = (t[key] or 0) + by
+		return t[key] - by
+	end,
+}
 
 local function load(dir)
-	local packages = H.instance("Folder", "Packages")
-	return H.require(H.tree(`{dir}/planck/src`, "Planck", packages))
+	local packages = H.tree("Packages", "Packages")
+	local planck = table.clone(H.require(H.tree(`{dir}/planck/src`, "Planck", packages)))
+	H.env.client = false
+	planck.jabby = H.require(H.tree(`{dir}/planck_jabby/src`, "PlanckJabby", packages))
+	H.env.client = true
+	return planck
 end
 local base, now = load(process.env.BASE or "src"), load("src")
 local function none() end
@@ -49,6 +64,25 @@ H.bench(base, now, {
 		"planck: the same with a SystemCall hook (Jabby)",
 		function(impl)
 			return scheduler_with(impl, 100, 1)
+		end,
+		function(_, scheduler)
+			for _ = 1, 100 do
+				scheduler:runAll()
+			end
+		end,
+	},
+	{
+		"planck: the same with the Jabby plugin, 5 startup systems",
+		function(impl)
+			local scheduler = impl.Scheduler.new({}, {}):addPlugin(impl.jabby.new())
+			for _ = 1, 5 do
+				scheduler:addSystem(function() end, impl.Phase.Startup)
+			end
+			for _ = 1, 100 do
+				scheduler:addSystem(function() end)
+			end
+			scheduler:runAll()
+			return scheduler
 		end,
 		function(_, scheduler)
 			for _ = 1, 100 do

@@ -1,7 +1,7 @@
 {
-	"passed": 41,
+	"passed": 46,
 	"failed": 0,
-	"known_failures": 0,
+	"known_failures": 2,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -43,6 +43,13 @@
 		{"id": "planck/bug/circular-event-group", "status": "pass"},
 		{"id": "planck/on-event-keeps-nil-arguments", "status": "pass"},
 		{"id": "planck/many-events-are-collected-in-order", "status": "pass"},
-		{"id": "runservice/phases-run-on-their-events", "status": "pass"}
+		{"id": "runservice/phases-run-on-their-events", "status": "pass"},
+		{"id": "jabby/systems-are-listed", "status": "pass"},
+		{"id": "jabby/systems-added-before-the-plugin", "status": "pass"},
+		{"id": "jabby/pausing", "status": "pass"},
+		{"id": "jabby/startup-systems-are-shown-as-paused", "status": "pass"},
+		{"id": "jabby/errors-are-reported", "status": "pass"},
+		{"id": "jabby/bug/startup-systems-are-paused-once", "status": "known_failure", "note": "upstream bug: they are marked as changed again on every call of every system"},
+		{"id": "jabby/bug/system-removes-itself", "status": "known_failure", "note": "upstream bug: the startup check runs with an id that is gone"}
 	]
 }

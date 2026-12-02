@@ -401,4 +401,118 @@ test("runservice/phases-run-on-their-events", function()
 	eq(take(log), "")
 end)
 
+-- Jabby plugin, with the real Jabby ------------------------------------------------------------
+
+local jabby_packages = H.tree("Packages", "JabbyPackages", ReplicatedStorage)
+H.globals.debug = table.clone(H.globals.debug)
+H.globals.debug.setmemorycategory, H.globals.debug.resetmemorycategory = function() end, function() end
+H.env.server, H.env.client = true, false
+local PlanckJabby = H.require(H.tree("src/planck_jabby/src", "PlanckJabby", jabby_packages))
+local Jabby = H.require(jabby_packages.Jabby)
+H.env.server, H.env.client = true, true
+local jabby_node = jabby_packages._Index["ayoprismatic_jabby@1.0.0"].jabby
+local public = H.require(jabby_node.server.public)
+
+local function debugged()
+	local scheduler, log, system = logged()
+	scheduler:addPlugin(PlanckJabby.new())
+	return scheduler, public[#public], log, system
+end
+local function names(jabby_scheduler)
+	local list = {}
+	for _, data in jabby_scheduler.system_data do
+		table.insert(list, `{data.name}:{data.phase}{if data.paused then " paused" else ""}`)
+	end
+	table.sort(list)
+	return table.concat(list, ", ")
+end
+
+test("jabby/systems-are-listed", function()
+	local scheduler, jabby, log, system = debugged()
+	eq(jabby.class_name, "Scheduler")
+	eq(string.match(jabby.name, "^Planck") ~= nil, true)
+	local phase = Phase.new("phase")
+	local a = { system = system("a"), name = "a" }
+	scheduler:insert(phase):addSystem(a, phase):addSystem({ system = system("b"), name = "b" })
+	eq(names(jabby), "a:phase, b:Default")
+	scheduler:runAll()
+	eq(take(log), "a b")
+	local frames = 0
+	for _, list in jabby.system_frames do
+		frames += #list
+	end
+	eq(frames, 2)
+	local function replacement() end
+	scheduler:replaceSystem(a, replacement)
+	eq(string.find(names(jabby), "replacement:phase", 1, true) ~= nil, true, names(jabby))
+	scheduler:removeSystem(replacement)
+	eq(names(jabby), "b:Default")
+end)
+
+test("jabby/systems-added-before-the-plugin", function()
+	local scheduler, log, system = logged()
+	scheduler:addSystem({ system = system("early"), name = "early" })
+	scheduler:addPlugin(PlanckJabby.new())
+	eq(names(public[#public]), "early:Default")
+	scheduler:runAll()
+	eq(take(log), "early")
+end)
+
+test("jabby/pausing", function()
+	local scheduler, jabby, log, system = debugged()
+	scheduler:addSystem({ system = system("a"), name = "a" })
+	scheduler:runAll()
+	local id = next(jabby.system_data)
+	jabby:set_system_data(id, { paused = true })
+	scheduler:runAll()
+	eq(take(log), "a")
+	jabby:set_system_data(id, { paused = false })
+	scheduler:runAll()
+	eq(take(log), "a")
+end)
+
+test("jabby/startup-systems-are-shown-as-paused", function()
+	local scheduler, jabby, log, system = debugged()
+	scheduler:addSystem({ system = system("start"), name = "start" }, Phase.Startup)
+	scheduler:addSystem({ system = system("a"), name = "a" })
+	scheduler:runAll()
+	scheduler:runAll()
+	eq(take(log), "start a a")
+	eq(names(jabby), "a:Default, start:Startup paused")
+end)
+
+test("jabby/errors-are-reported", function()
+	local scheduler, jabby = debugged()
+	scheduler:addSystem(function()
+		error("boom")
+	end)
+	scheduler:runAll()
+	task.wait()
+	eq(#H.takeErrors(), 1)
+	eq(#select(2, next(jabby.system_frames)), 1)
+end)
+
+known("jabby/bug/startup-systems-are-paused-once", "upstream bug: they are marked as changed again on every call of every system", function()
+	local scheduler, jabby, _, system = debugged()
+	scheduler:addSystem(system("start"), Phase.Startup):addSystem(system("a"))
+	scheduler:runAll()
+	scheduler:runAll()
+	table.clear(jabby.system_data_updated)
+	scheduler:runAll()
+	eq(next(jabby.system_data_updated), nil)
+end)
+
+known("jabby/bug/system-removes-itself", "upstream bug: the startup check runs with an id that is gone", function()
+	local scheduler, _, log, system = debugged()
+	local function once()
+		scheduler:removeSystem(once)
+	end
+	scheduler:addSystem(once, Phase.Startup):addSystem(system("a"))
+	scheduler:runAll()
+	scheduler:runAll()
+	task.wait()
+	eq(#H.takeErrors(), 0)
+	eq(take(log), "a a")
+end)
+
 H.finish("test/tests.json")

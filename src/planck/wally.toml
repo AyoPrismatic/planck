@@ -1,13 +1,13 @@
 [package]
-name = "yetanotherclown/planck"
-description = "An Agnostic Scheduler for ECS"
+name = "ayoprismatic/planck"
+description = "AI-improved fork of Planck (YetAnotherClown/planck). Changes were made with AI assistance; not affiliated with or endorsed by the upstream author."
 license = "MIT"
-authors = ["YetAnotherClown"]
-version = "0.2.0"
+authors = ["YetAnotherClown (original Planck)", "AyoPrismatic (fork, AI-assisted improvements)"]
+version = "1.0.0"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 homepage = "https://yetanotherclown.github.io/planck"
-repository = "https://github.com/yetanotherclown/planck"
+repository = "https://github.com/AyoPrismatic/planck"
 
 exclude = [
     "tests",
