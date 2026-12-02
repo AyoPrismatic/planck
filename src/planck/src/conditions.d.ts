@@ -1,15 +1,12 @@
-import type { EventInstance, EventLike, ExtractEvents } from "./utils";
+import { EventInstance, EventLike, ExtractEvents } from "./utils";
 
-/**
- * If a Run Condition returns a falsy value (`nil`, `void`, `false`), the System/Phase/Pipeline will be prevented from running.
- */
 export type Condition<T extends unknown[] = unknown[]> = (
   ...args: T
-) => unknown | void;
+) => boolean;
 
 /**
- * A Throttle condition which checks whether the amount of time given has passed
- * or not.
+ * A Throttle condition which checks whether the amount of
+ * time given has passed or not.
  */
 export const timePassed: (time: number) => Condition;
 
@@ -27,13 +24,11 @@ type CollectEvents<T extends unknown[]> = () => IterableFunction<
 /**
  * Checks for any new events and allows for the collection of those events.
  *
- * Read
- * [OnEvent](https://yetanotherclown.github.io/planck/docs/design/conditions/#on-event)
- * for more information.
+ * Read [OnEvent](https://yetanotherclown.github.io/planck/docs/design/conditions/#on-event) for more information.
  */
 export function onEvent<T extends EventInstance, E extends ExtractEvents<T>>(
   instance: T,
-  event: E,
+  event: E
 ): LuaTuple<
   [hasNewEvent: Condition, collectEvents: CollectEvents<ExtractEvent<T>[E]>]
 >;
@@ -41,13 +36,11 @@ export function onEvent<T extends EventInstance, E extends ExtractEvents<T>>(
 /**
  * Checks for any new events and allows for the collection of those events.
  *
- * Read
- * [OnEvent](https://yetanotherclown.github.io/planck/docs/design/conditions/#on-event)
- * for more information.
+ * Read [OnEvent](https://yetanotherclown.github.io/planck/docs/design/conditions/#on-event) for more information.
  */
 export function onEvent<T extends EventLike>(
   instance: EventInstance,
-  event: T,
+  event: T
 ): LuaTuple<
   [hasNewEvent: Condition, collectEvents: CollectEvents<ExtractEventArgs<T>>]
 >;
@@ -55,12 +48,10 @@ export function onEvent<T extends EventLike>(
 /**
  * Checks for any new events and allows for the collection of those events.
  *
- * Read
- * [OnEvent](https://yetanotherclown.github.io/planck/docs/design/conditions/#on-event)
- * for more information.
+ * Read [OnEvent](https://yetanotherclown.github.io/planck/docs/design/conditions/#on-event) for more information.
  */
 export function onEvent<T extends EventLike>(
-  instance: T,
+  instance: T
 ): LuaTuple<
   [hasNewEvent: Condition, collectEvents: CollectEvents<ExtractEventArgs<T>>]
 >;

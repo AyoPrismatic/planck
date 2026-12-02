@@ -1,8 +1,6 @@
+--!nonstrict
 local DependencyGraph = require(script.Parent.DependencyGraph)
 local Phase = require(script.Parent.Phase)
-
-type DependencyGraph<T> = DependencyGraph.DependencyGraph<T>
-type Phase = Phase.Phase
 
 --- @class Pipeline
 ---
@@ -12,7 +10,7 @@ type Phase = Phase.Phase
 local Pipeline = {}
 Pipeline.__index = Pipeline
 
-function Pipeline.__tostring(self: Pipeline): string
+function Pipeline:__tostring()
 	return self._name
 end
 
@@ -22,7 +20,7 @@ end
 --- @return Pipeline
 ---
 --- Adds a Phase to the Pipeline, ordering it implicitly.
-function Pipeline.insert(self: Pipeline, phase: Phase): Pipeline
+function Pipeline:insert(phase)
 	self.dependencyGraph:insert(phase)
 	return self
 end
@@ -34,11 +32,7 @@ end
 --- @return Pipeline
 ---
 --- Adds a Phase to the Pipeline after another Phase, ordering it explicitly.
-function Pipeline.insertAfter(
-	self: Pipeline,
-	phase: Phase,
-	afterPhase: Phase
-): Pipeline
+function Pipeline:insertAfter(phase, afterPhase)
 	local i = table.find(self.dependencyGraph.nodes, afterPhase)
 	assert(
 		i,
@@ -56,11 +50,7 @@ end
 --- @return Pipeline
 ---
 --- Adds a Phase to the Pipeline before another Phase, ordering it explicitly.
-function Pipeline.insertBefore(
-	self: Pipeline,
-	phase: Phase,
-	beforePhase: Phase
-): Pipeline
+function Pipeline:insertBefore(phase, beforePhase)
 	local i = table.find(self.dependencyGraph.nodes, beforePhase)
 	assert(
 		i,
@@ -75,15 +65,12 @@ end
 ---
 --- Creates a new Pipeline, with an optional name to use for debugging.
 --- When no name is provided, the script and line number will be used.
-function Pipeline.new(name: string?): Pipeline
-	name = name or debug.info(2, "sl") :: string
-
-	local dependencyGraph: DependencyGraph<Phase> = DependencyGraph.new()
-
+function Pipeline.new(name: string?)
+	name = name or debug.info(2, "sl")
 	return setmetatable({
 		_name = name,
 		_type = "pipeline",
-		dependencyGraph = dependencyGraph,
+		dependencyGraph = DependencyGraph.new(),
 	}, Pipeline)
 end
 
@@ -95,11 +82,5 @@ Pipeline.Startup = Pipeline.new()
 	:insert(Phase.PreStartup)
 	:insert(Phase.Startup)
 	:insert(Phase.PostStartup)
-
-export type Pipeline = setmetatable<{
-	_name: string,
-	_type: "pipeline",
-	dependencyGraph: DependencyGraph<Phase>,
-}, typeof(Pipeline)>
 
 return Pipeline

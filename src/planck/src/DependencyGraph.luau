@@ -1,7 +1,19 @@
 local AdjacencyMatrix = {}
 AdjacencyMatrix.__index = AdjacencyMatrix
 
-function AdjacencyMatrix.__tostring(self: AdjacencyMatrix)
+export type AdjacencyMatrix = {
+	matrix: { { number } },
+	length: number,
+	width: number,
+
+	extend: (self: AdjacencyMatrix) -> (),
+	setEdge: (self: AdjacencyMatrix, i: number, j: number, v: number) -> (),
+	toAdjacencyList: (self: AdjacencyMatrix) -> { { number } },
+	topologicalSort: (self: AdjacencyMatrix) -> { number }?,
+	new: () -> AdjacencyMatrix,
+}
+
+function AdjacencyMatrix:__tostring()
 	local s = "\n"
 
 	for i = 1, self.length do
@@ -26,9 +38,9 @@ function AdjacencyMatrix.__tostring(self: AdjacencyMatrix)
 	return s
 end
 
-function AdjacencyMatrix.extend(self: AdjacencyMatrix)
-	self.length = self.length + 1
-	self.width = self.length + 1
+function AdjacencyMatrix:extend()
+	self.length = (self.length :: number) + 1
+	self.width = (self.length :: number) + 1
 
 	self.matrix[self.length] = {}
 	for j = 1, self.width do
@@ -40,16 +52,11 @@ function AdjacencyMatrix.extend(self: AdjacencyMatrix)
 	end
 end
 
-function AdjacencyMatrix.setEdge(
-	self: AdjacencyMatrix,
-	i: number,
-	j: number,
-	val: number
-)
+function AdjacencyMatrix:setEdge(i, j, val)
 	self.matrix[i][j] = val
 end
 
-function AdjacencyMatrix.toAdjacencyList(self: AdjacencyMatrix): { { number } }
+function AdjacencyMatrix:toAdjacencyList()
 	local list = {}
 
 	for i = 1, self.length do
@@ -64,7 +71,7 @@ function AdjacencyMatrix.toAdjacencyList(self: AdjacencyMatrix): { { number } }
 	return list
 end
 
-function AdjacencyMatrix.topologicalSort(self: AdjacencyMatrix): { number }?
+function AdjacencyMatrix:topologicalSort(): { number }?
 	local adjacencyList = self:toAdjacencyList()
 
 	local result = {}
@@ -107,19 +114,34 @@ function AdjacencyMatrix.new(): AdjacencyMatrix
 		matrix = {},
 		length = 0,
 		width = 0,
-	}, AdjacencyMatrix)
+	}, AdjacencyMatrix) :: any
 end
 
-export type AdjacencyMatrix = setmetatable<{
-	matrix: { { number } },
+export type DependencyGraph<T> = {
+	nodes: { T },
+	matrix: AdjacencyMatrix,
 	length: number,
 	width: number,
-}, typeof(AdjacencyMatrix)>
+
+	getOrderedList: (self: DependencyGraph<T>) -> { T }?,
+	insert: (self: DependencyGraph<T>, node: T) -> DependencyGraph<T>,
+	insertAfter: (
+		self: DependencyGraph<T>,
+		node: T,
+		afterNode: T
+	) -> DependencyGraph<T>,
+	insertBefore: (
+		self: DependencyGraph<T>,
+		node: T,
+		beforeNode: T
+	) -> DependencyGraph<T>,
+	new: () -> DependencyGraph<T>,
+}
 
 local DependencyGraph = {}
 DependencyGraph.__index = DependencyGraph
 
-function DependencyGraph.getOrderedList<T>(self: DependencyGraph<T>): { T }?
+function DependencyGraph:getOrderedList(): { any }?
 	local orderedList = {}
 
 	local topologicalSort = self.matrix:topologicalSort()
@@ -134,13 +156,10 @@ function DependencyGraph.getOrderedList<T>(self: DependencyGraph<T>): { T }?
 	return orderedList
 end
 
-function DependencyGraph.insertBefore<T>(
-	self: DependencyGraph<T>,
-	node: T,
-	beforeNode: T
-)
-	local i = table.find(self.nodes, beforeNode)
-	assert(i, "Node not found in DependencyGraph:insertBefore(_, unknown)")
+function DependencyGraph:insertBefore(node, beforeNode)
+	if not table.find(self.nodes, beforeNode) then
+		error("Node not found in DependencyGraph:insertBefore(_, unknown)")
+	end
 
 	local j = table.find(self.nodes, node)
 	if not j then
@@ -148,8 +167,7 @@ function DependencyGraph.insertBefore<T>(
 		j = #self.nodes
 	end
 
-	-- selene: allow(incorrect_standard_library_use)
-	assert(j)
+	local i = table.find(self.nodes, beforeNode)
 
 	self.matrix:extend()
 	self.matrix:setEdge(j, i, 1)
@@ -157,13 +175,10 @@ function DependencyGraph.insertBefore<T>(
 	return self
 end
 
-function DependencyGraph.insertAfter<T>(
-	self: DependencyGraph<T>,
-	node: T,
-	afterNode: T
-)
-	local i = table.find(self.nodes, afterNode)
-	assert(i, "Node not found in DependencyGraph:insertAfter(_, unknown)")
+function DependencyGraph:insertAfter(node, afterNode)
+	if not table.find(self.nodes, afterNode) then
+		error("Node not found in DependencyGraph:insertAfter(_, unknown)")
+	end
 
 	local j = table.find(self.nodes, node)
 	if not j then
@@ -171,8 +186,7 @@ function DependencyGraph.insertAfter<T>(
 		j = #self.nodes
 	end
 
-	-- selene: allow(incorrect_standard_library_use)
-	assert(j)
+	local i = table.find(self.nodes, afterNode)
 
 	self.matrix:extend()
 	self.matrix:setEdge(i, j, 1)
@@ -180,7 +194,7 @@ function DependencyGraph.insertAfter<T>(
 	return self
 end
 
-function DependencyGraph.insert<T>(self: DependencyGraph<T>, node: T)
+function DependencyGraph:insert(node)
 	local i = #self.nodes
 	table.insert(self.nodes, node)
 	local j = #self.nodes
@@ -194,20 +208,13 @@ function DependencyGraph.insert<T>(self: DependencyGraph<T>, node: T)
 	return self
 end
 
-function DependencyGraph.new(): DependencyGraph<any>
+function DependencyGraph.new<T>(): DependencyGraph<T>
 	return setmetatable({
 		nodes = {},
 		matrix = AdjacencyMatrix.new(),
 		length = 0,
 		width = 0,
-	}, DependencyGraph)
+	}, DependencyGraph) :: any
 end
-
-export type DependencyGraph<T> = setmetatable<{
-	nodes: { T },
-	matrix: AdjacencyMatrix,
-	length: number,
-	width: number,
-}, typeof(DependencyGraph)>
 
 return DependencyGraph
