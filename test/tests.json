@@ -1,7 +1,7 @@
 {
-	"passed": 48,
+	"passed": 50,
 	"failed": 0,
-	"known_failures": 0,
+	"known_failures": 19,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -50,6 +50,27 @@
 		{"id": "jabby/startup-systems-are-shown-as-paused", "status": "pass"},
 		{"id": "jabby/errors-are-reported", "status": "pass"},
 		{"id": "jabby/bug/startup-systems-are-paused-once", "status": "pass"},
-		{"id": "jabby/bug/system-removes-itself", "status": "pass"}
+		{"id": "jabby/bug/system-removes-itself", "status": "pass"},
+		{"id": "planck/bug/removed-systems-are-freed", "status": "known_failure", "note": "leak"},
+		{"id": "planck/bug/edit-a-system-of-the-running-phase", "status": "known_failure", "note": "runs twice"},
+		{"id": "planck/bug/systems-added-after-a-removal-run", "status": "known_failure", "note": "missed in a startup phase"},
+		{"id": "planck/system-removes-and-adds-itself", "status": "pass"},
+		{"id": "planck/bug/hooks-that-yield", "status": "known_failure", "note": "index nil"},
+		{"id": "planck/bug/replace-keeps-conditions-of-both", "status": "known_failure", "note": "overwritten"},
+		{"id": "planck/bug/one-condition-counts-once", "status": "known_failure", "note": "checked twice"},
+		{"id": "planck/bug/error-hooks-that-throw", "status": "known_failure", "note": "stops the frame"},
+		{"id": "planck/bug/runner-closed-from-outside", "status": "known_failure", "note": "the system is skipped silently"},
+		{"id": "planck/bug/replace-takes-the-name", "status": "known_failure", "note": "named after the function"},
+		{"id": "planck/bug/disconnected-conditions-are-freed", "status": "known_failure", "note": "leak"},
+		{"id": "planck/bug/same-instance-other-signal", "status": "known_failure", "note": "never connected"},
+		{"id": "planck/bug/event-groups-run-in-order", "status": "known_failure", "note": "hash order"},
+		{"id": "planck/bug/edit-without-a-phase", "status": "known_failure", "note": "the system is lost"},
+		{"id": "planck/bug/condition-removes-its-system", "status": "known_failure", "note": "stops the frame"},
+		{"id": "planck/bug/errors-that-are-tables", "status": "known_failure", "note": "error in error handling"},
+		{"id": "planck/bug/call-hooks-get-the-scheduler", "status": "known_failure", "note": "nil"},
+		{"id": "planck/bug/a-hook-calls-twice", "status": "known_failure", "note": "resumes the yielded system"},
+		{"id": "jabby/bug/replace-keeps-paused", "status": "known_failure", "note": "unpaused"},
+		{"id": "jabby/bug/added-twice-is-listed-once", "status": "known_failure", "note": "ghost entry"},
+		{"id": "jabby/edited-system-keeps-running", "status": "pass"}
 	]
 }
