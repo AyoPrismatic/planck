@@ -759,7 +759,9 @@ function Scheduler:replaceSystem(old, new)
 	local copy = table.clone(oldSystemInfo)
 
 	oldSystemInfo.system = newSystemFn
-	oldSystemInfo.name = getSystemName(newSystemFn)
+	oldSystemInfo.name = if type(new) == "table" and new.name
+		then new.name
+		else getSystemName(newSystemFn)
 
 	hooks.systemReplace(self, copy, oldSystemInfo)
 
@@ -767,8 +769,12 @@ function Scheduler:replaceSystem(old, new)
 	self._systemInfo[newSystemFn] = oldSystemInfo
 
 	local runConditions = self._runIfConditions[oldSystemFn]
-	self._runIfConditions[oldSystemFn] = nil
-	self._runIfConditions[newSystemFn] = runConditions
+	if runConditions and oldSystemFn ~= newSystemFn then
+		self._runIfConditions[oldSystemFn] = nil
+		for _, condition in runConditions do
+			self:addRunCondition(newSystemFn, condition)
+		end
+	end
 
 	return self
 end
@@ -812,7 +818,9 @@ function Scheduler:addRunCondition(dependent, fn)
 		self._runIfConditions[dependent] = {}
 	end
 
-	table.insert(self._runIfConditions[dependent], fn)
+	if not table.find(self._runIfConditions[dependent], fn) then
+		table.insert(self._runIfConditions[dependent], fn)
+	end
 
 	return self
 end
