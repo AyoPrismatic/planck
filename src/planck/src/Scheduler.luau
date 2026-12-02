@@ -224,7 +224,9 @@ function Scheduler:runPhase(phase)
 	end
 
 	for _, system in self._phaseToSystems[phase] do
-		self:runSystem(system)
+		if self._systemInfo[system] then
+			self:runSystem(system)
+		end
 	end
 end
 
@@ -609,12 +611,14 @@ function Scheduler:editSystem(system, newPhase)
 		"Phase never initialized before using Scheduler:editSystem(_, Phase)"
 	)
 
-	local systems = self._phaseToSystems[systemInfo.phase]
+	-- a copy, the phase can be running
+	local systems = table.clone(self._phaseToSystems[systemInfo.phase])
 
 	local index = table.find(systems, systemFn)
 	assert(index, "Unable to find system within phase")
 
 	table.remove(systems, index)
+	self._phaseToSystems[systemInfo.phase] = systems
 
 	if not self._phaseToSystems[newPhase] then
 		self._phaseToSystems[newPhase] = {}
@@ -650,12 +654,14 @@ function Scheduler:removeSystem(system)
 		"Attempt to remove a non-exist system in Scheduler:removeSystem(_)"
 	)
 
-	local systems = self._phaseToSystems[systemInfo.phase]
+	-- a copy, the phase can be running
+	local systems = table.clone(self._phaseToSystems[systemInfo.phase])
 
 	local index = table.find(systems, systemFn)
 	assert(index, "Unable to find system within phase")
 
 	table.remove(systems, index)
+	self._phaseToSystems[systemInfo.phase] = systems
 	self._systemInfo[systemFn] = nil
 
 	if self._runIfConditions[systemFn] then

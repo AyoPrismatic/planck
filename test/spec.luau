@@ -287,7 +287,7 @@ test("planck/bug/system-tables", function()
 	eq(#connected.list, 0, "condition cleaned up")
 end)
 
-known("planck/bug/system-removes-itself", "upstream bug: the next system is skipped", function()
+test("planck/bug/system-removes-itself", function()
 	local scheduler, log, system = logged()
 	local function once()
 		table.insert(log, "once")
