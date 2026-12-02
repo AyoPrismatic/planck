@@ -1,7 +1,7 @@
 {
-	"passed": 66,
+	"passed": 67,
 	"failed": 0,
-	"known_failures": 3,
+	"known_failures": 2,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -61,7 +61,7 @@
 		{"id": "planck/bug/error-hooks-that-throw", "status": "pass"},
 		{"id": "planck/bug/runner-closed-from-outside", "status": "pass"},
 		{"id": "planck/bug/replace-takes-the-name", "status": "pass"},
-		{"id": "planck/bug/disconnected-conditions-are-freed", "status": "known_failure", "note": "leak"},
+		{"id": "planck/bug/disconnected-conditions-are-freed", "status": "pass"},
 		{"id": "planck/bug/same-instance-other-signal", "status": "pass"},
 		{"id": "planck/bug/event-groups-run-in-order", "status": "pass"},
 		{"id": "planck/bug/edit-without-a-phase", "status": "pass"},

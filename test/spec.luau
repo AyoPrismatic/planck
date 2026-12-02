@@ -673,7 +673,7 @@ test("planck/bug/replace-takes-the-name", function()
 	eq(scheduler._systemInfo[new].name, "Nice")
 end)
 
-known("planck/bug/disconnected-conditions-are-freed", "leak", function()
+test("planck/bug/disconnected-conditions-are-freed", function()
 	local weak = setmetatable({}, { __mode = "k" })
 	for _ = 1, 20 do
 		local has, _, get_disconnect = Planck.onEvent(function()

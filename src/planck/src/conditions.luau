@@ -116,12 +116,14 @@ local function onEvent<U...>(
 	local first, last = 1, 0
 
 	local connection: ConnectionLike?
+	local hasNewEvent: Condition
 
 	local function disconnect()
 		if not connection then
 			return
 		end
 
+		conditionToCleanupFn[hasNewEvent] = nil
 		utils.disconnectEvent(connection)
 		connection = nil
 	end
@@ -134,7 +136,7 @@ local function onEvent<U...>(
 
 	connection = connect(callback)
 
-	local function hasNewEvent()
+	function hasNewEvent()
 		if newEvent then
 			newEvent = false
 			return true
@@ -158,6 +160,8 @@ local function onEvent<U...>(
 				return n, table.unpack(args)
 			end
 
+			-- empty: without this the window moves into the hash part of the table
+			first, last = 1, 0
 			return nil :: any
 		end
 	end
