@@ -1,7 +1,7 @@
 {
-	"passed": 34,
+	"passed": 35,
 	"failed": 0,
-	"known_failures": 7,
+	"known_failures": 6,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -34,7 +34,7 @@
 		{"id": "planck/errors-and-yields", "status": "pass"},
 		{"id": "planck/hooks", "status": "pass"},
 		{"id": "planck/bug/phase-inserted-after-its-systems", "status": "pass"},
-		{"id": "planck/bug/same-named-events", "status": "known_failure", "note": "upstream bug: events are told apart by name only"},
+		{"id": "planck/bug/same-named-events", "status": "pass"},
 		{"id": "planck/bug/replace-keeps-the-run-conditions", "status": "known_failure", "note": "upstream bug: the conditions stay with the old system"},
 		{"id": "planck/bug/system-tables", "status": "known_failure", "note": "upstream bug: run() and removeSystem() use the table itself as the key"},
 		{"id": "planck/bug/system-removes-itself", "status": "known_failure", "note": "upstream bug: the next system is skipped"},

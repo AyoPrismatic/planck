@@ -244,7 +244,7 @@ test("planck/bug/phase-inserted-after-its-systems", function()
 	eq(take(log), "c a b")
 end)
 
-known("planck/bug/same-named-events", "upstream bug: events are told apart by name only", function()
+test("planck/bug/same-named-events", function()
 	local scheduler, log, system = logged()
 	local a, b = Phase.new("a"), Phase.new("b")
 	local one, two = H.instance("BindableEvent", "Event"), H.instance("BindableEvent", "Event")

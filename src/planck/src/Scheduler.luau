@@ -768,14 +768,12 @@ function Scheduler:_addBuiltins()
 	end
 end
 
-function Scheduler:_scheduleEvent(instance, event)
+function Scheduler:_scheduleEvent(instance, event, identifier)
 	local connect = utils.getConnectFunction(instance, event)
 	assert(
 		connect,
 		"Couldn't connect to event as no valid connect methods were found! Ensure the passed event has a 'Connect' or an 'on' method!"
 	)
-
-	local identifier = getEventIdentifier(instance, event)
 
 	local dependencyGraph = DependencyGraph.new()
 
@@ -804,10 +802,22 @@ function Scheduler:_scheduleEvent(instance, event)
 end
 
 function Scheduler:_getEventDependencyGraph(instance, event)
-	local identifier = getEventIdentifier(instance, event)
+	local name = getEventIdentifier(instance, event)
+	local identifier = name
+	local n = 1
+
+	-- another instance or signal can have the same name
+	while
+		self._eventSources[identifier]
+		and self._eventSources[identifier] ~= instance
+	do
+		n += 1
+		identifier = `{name}#{n}`
+	end
 
 	if not self._connectedEvents[identifier] then
-		self:_scheduleEvent(instance, event)
+		self._eventSources[identifier] = instance
+		self:_scheduleEvent(instance, event, identifier)
 	end
 
 	return self._eventDependencyGraphs[identifier]
@@ -881,6 +891,7 @@ function Scheduler.new(...)
 
 	self._vargs = { ... }
 
+	self._eventSources = {}
 	self._eventDependencyGraphs = {}
 	self._connectedEvents = {}
 
