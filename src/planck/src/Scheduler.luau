@@ -705,8 +705,12 @@ function Scheduler:replaceSystem(old, new)
 
 	hooks.systemReplace(self, copy, oldSystemInfo)
 
-	self._systemInfo[newSystemFn] = self._systemInfo[oldSystemFn]
 	self._systemInfo[oldSystemFn] = nil
+	self._systemInfo[newSystemFn] = oldSystemInfo
+
+	local runConditions = self._runIfConditions[oldSystemFn]
+	self._runIfConditions[oldSystemFn] = nil
+	self._runIfConditions[newSystemFn] = runConditions
 
 	return self
 end

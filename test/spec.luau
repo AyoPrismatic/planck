@@ -259,7 +259,7 @@ test("planck/bug/same-named-events", function()
 	eq(take(log), "")
 end)
 
-known("planck/bug/replace-keeps-the-run-conditions", "upstream bug: the conditions stay with the old system", function()
+test("planck/bug/replace-keeps-the-run-conditions", function()
 	local scheduler, log, system = logged()
 	local old, new, allowed = system("old"), system("new"), false
 	scheduler:addSystem(old):addRunCondition(old, function()
