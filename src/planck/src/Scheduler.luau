@@ -77,18 +77,17 @@ function Scheduler:getDeltaTime()
 end
 
 -- Inspiration from https://github.com/matter-ecs/matter <3
-function Scheduler:_handleLogs(systemInfo)
+function Scheduler:_handleLogs(systemInfo, now)
 	if not systemInfo.timeLastLogged then
-		systemInfo.timeLastLogged = os.clock()
-	end
-
-	if not systemInfo.recentLogs then
+		systemInfo.timeLastLogged = now
+		systemInfo.recentLogs = {}
+	elseif now - systemInfo.timeLastLogged > 10 then
+		systemInfo.timeLastLogged = now
 		systemInfo.recentLogs = {}
 	end
 
-	if os.clock() - systemInfo.timeLastLogged > 10 then
-		systemInfo.timeLastLogged = os.clock()
-		systemInfo.recentLogs = {}
+	if #systemInfo.logs == 0 then
+		return
 	end
 
 	local name = debug.info(systemInfo.system, "n")
@@ -106,6 +105,72 @@ function Scheduler:_handleLogs(systemInfo)
 	table.clear(systemInfo.logs)
 end
 
+local function traceback(e)
+	return debug.traceback(e)
+end
+
+--- A thread that runs systems, to notice when one yields
+local function createRunner(scheduler)
+	local runner = { yielded = false, success = nil, err = nil, thread = nil }
+
+	runner.thread = coroutine.create(function()
+		while true do
+			local system = coroutine.yield()
+			runner.yielded = true
+			runner.success, runner.err =
+				xpcall(system, traceback, table.unpack(scheduler._vargs))
+			runner.yielded = false
+		end
+	end)
+
+	coroutine.resume(runner.thread)
+
+	return runner
+end
+
+--- The functions which call a system, through the hooks around it
+local function createCalls(scheduler, systemInfo)
+	local calls = {}
+
+	function calls.system()
+		local runner = scheduler._runner
+		runner.success = nil
+		coroutine.resume(runner.thread, systemInfo.system)
+
+		if runner.success == false then
+			local err = runner.err
+			table.insert(systemInfo.logs, err)
+			hooks.systemError(scheduler, systemInfo, err)
+			return
+		end
+
+		if runner.yielded then
+			local source, line = debug.info(runner.thread, 1, "sl")
+			local err = debug.traceback(
+				runner.thread,
+				`{source}:{line}: System yielded`,
+				2
+			)
+			table.insert(systemInfo.logs, err)
+			hooks.systemError(scheduler, systemInfo, err)
+		end
+	end
+
+	function calls.hooked()
+		hooks.systemCall(scheduler, "SystemCall", systemInfo, calls.system)
+	end
+
+	function calls.inner()
+		hooks.systemCall(scheduler, "InnerSystemCall", systemInfo, calls.hooked)
+	end
+
+	function calls.outer()
+		hooks.systemCall(scheduler, "OuterSystemCall", systemInfo, calls.inner)
+	end
+
+	return calls
+end
+
 function Scheduler:runSystem(system)
 	if self:_canRun(system) == false then
 		return
@@ -117,70 +182,35 @@ function Scheduler:runSystem(system)
 	systemInfo.deltaTime = now - (systemInfo.lastTime or now)
 	systemInfo.lastTime = now
 
-	if not self._thread then
-		self._thread = coroutine.create(function()
-			while true do
-				local fn = coroutine.yield()
-				self._yielded = true
-				fn()
-				self._yielded = false
-			end
-		end)
-
-		coroutine.resume(self._thread)
+	local calls = self._calls[systemInfo]
+	if not calls then
+		calls = createCalls(self, systemInfo)
+		self._calls[systemInfo] = calls
 	end
 
-	local didYield = false
+	-- a system which runs the scheduler keeps its own runner
+	local outerRunner = self._runner
+	local runner = self._idleRunner or createRunner(self)
+	self._idleRunner = nil
+	self._runner = runner
 
-	local function systemCall()
-		local function noYield()
-			local success, err
-			coroutine.resume(self._thread, function()
-				success, err = xpcall(system, function(e)
-					return debug.traceback(e)
-				end, table.unpack(self._vargs))
-			end)
-
-			if success == false then
-				didYield = true
-				table.insert(systemInfo.logs, err)
-				hooks.systemError(self, systemInfo, err)
-				return
-			end
-
-			if self._yielded then
-				didYield = true
-				local source, line = debug.info(self._thread, 1, "sl")
-				local errMessage = `{source}:{line}: System yielded`
-				table.insert(
-					systemInfo.logs,
-					debug.traceback(self._thread, errMessage, 2)
-				)
-				hooks.systemError(
-					self,
-					systemInfo,
-					debug.traceback(self._thread, errMessage, 2)
-				)
-			end
-		end
-
-		hooks.systemCall(self, "SystemCall", systemInfo, noYield)
-	end
-
-	local function inner()
-		hooks.systemCall(self, "InnerSystemCall", systemInfo, systemCall)
-	end
-
-	local function outer()
-		hooks.systemCall(self, "OuterSystemCall", systemInfo, inner)
-	end
-
-	if os.clock() - timeLastLogged > 10 then
-		timeLastLogged = os.clock()
+	if now - timeLastLogged > 10 then
+		timeLastLogged = now
 		recentLogs = {}
 	end
 
-	local success, err: string? = pcall(outer)
+	local schedulerHooks = self._hooks
+	local call = calls.outer
+	if
+		#schedulerHooks.OuterSystemCall == 0
+		and #schedulerHooks.InnerSystemCall == 0
+	then
+		call = if #schedulerHooks.SystemCall == 0
+			then calls.system
+			else calls.hooked
+	end
+
+	local success, err: string? = pcall(call)
 	if not success and not recentLogs[err] then
 		task.spawn(error, err, 0)
 		warn(
@@ -194,22 +224,14 @@ function Scheduler:runSystem(system)
 		recentLogs[err] = true
 	end
 
-	if didYield then
-		coroutine.close(self._thread)
-
-		self._thread = coroutine.create(function()
-			while true do
-				local fn = coroutine.yield()
-				self._yielded = true
-				fn()
-				self._yielded = false
-			end
-		end)
-
-		coroutine.resume(self._thread)
+	self._runner = outerRunner
+	if runner.yielded then
+		coroutine.close(runner.thread)
+	else
+		self._idleRunner = runner
 	end
 
-	self:_handleLogs(systemInfo)
+	self:_handleLogs(systemInfo, now)
 end
 
 function Scheduler:runPhase(phase)
@@ -880,8 +902,9 @@ function Scheduler:cleanup()
 		end
 	end
 
-	if self._thread then
-		coroutine.close(self._thread)
+	if self._idleRunner then
+		coroutine.close(self._idleRunner.thread)
+		self._idleRunner = nil
 	end
 
 	for _, _conditions in self._runIfConditions do
@@ -914,6 +937,8 @@ function Scheduler.new(...)
 	self._runIfConditions = {}
 
 	self._plugins = {}
+
+	self._calls = setmetatable({}, { __mode = "k" })
 
 	setmetatable(self, Scheduler)
 

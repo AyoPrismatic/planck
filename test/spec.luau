@@ -300,7 +300,7 @@ test("planck/bug/system-removes-itself", function()
 	eq(take(log), "next")
 end)
 
-known("planck/bug/run-inside-a-system", "upstream bug: the one system thread is busy, the outer system is closed as `yielded`", function()
+test("planck/bug/run-inside-a-system", function()
 	local scheduler, log, system = logged()
 	local inner = Phase.new("inner")
 	scheduler:addSystem(system("inner"), inner)
@@ -312,7 +312,7 @@ known("planck/bug/run-inside-a-system", "upstream bug: the one system thread is 
 	eq(take(log), "inner outer")
 end)
 
-known("planck/bug/same-error-twice", "upstream bug: the thread is created in two places, so the tracebacks differ", function()
+test("planck/bug/same-error-twice", function()
 	local scheduler = logged()
 	scheduler:addSystem(function()
 		error("boom")
