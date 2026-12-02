@@ -17,10 +17,10 @@ exclude = [
     "src/__*__/*",
     "src/jest.config.luau",
     "package.json",
+    "package-lock.json",
     "*.tgz",
     "*.zip",
 ]
-include = ["wally.lock"]
 
 [dev-dependencies]
 Jest = "jsdotlua/jest@3.6.1-rc.2"

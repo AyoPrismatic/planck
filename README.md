@@ -1,3 +1,7 @@
+> **AI-improved fork.** This is AyoPrismatic's fork of [Planck](https://github.com/YetAnotherClown/planck) by YetAnotherClown, published as
+> `ayoprismatic/planck`, `ayoprismatic/planck-runservice` and `ayoprismatic/planck-jabby`. The changes were made with AI assistance (Claude) and are
+> listed in `src/planck*/CHANGELOG.md`. It is not affiliated with or endorsed by the upstream author.
+
 # Planck, an ECS Scheduler
 
 ![GitHub License](https://img.shields.io/github/license/yetanotherclown/planck?style=flat-square)
