@@ -113,6 +113,7 @@ local function onEvent<U...>(
 
 	local newEvent = false
 	local queue = {}
+	local first, last = 1, 0
 
 	local connection: ConnectionLike?
 
@@ -127,7 +128,8 @@ local function onEvent<U...>(
 
 	local function callback(...)
 		newEvent = true
-		table.insert(queue, { ... })
+		last += 1
+		queue[last] = { ... }
 	end
 
 	connection = connect(callback)
@@ -139,6 +141,7 @@ local function onEvent<U...>(
 		end
 
 		table.clear(queue)
+		first, last = 1, 0
 		return false
 	end
 
@@ -147,9 +150,11 @@ local function onEvent<U...>(
 		return function(): (number, U...)
 			n += 1
 
-			local args = table.remove(queue, 1)
+			local args = queue[first]
 
 			if args then
+				queue[first] = nil
+				first += 1
 				return n, table.unpack(args)
 			end
 
