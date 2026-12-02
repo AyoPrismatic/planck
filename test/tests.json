@@ -1,7 +1,7 @@
 {
-	"passed": 64,
+	"passed": 66,
 	"failed": 0,
-	"known_failures": 5,
+	"known_failures": 3,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -62,8 +62,8 @@
 		{"id": "planck/bug/runner-closed-from-outside", "status": "pass"},
 		{"id": "planck/bug/replace-takes-the-name", "status": "pass"},
 		{"id": "planck/bug/disconnected-conditions-are-freed", "status": "known_failure", "note": "leak"},
-		{"id": "planck/bug/same-instance-other-signal", "status": "known_failure", "note": "never connected"},
-		{"id": "planck/bug/event-groups-run-in-order", "status": "known_failure", "note": "hash order"},
+		{"id": "planck/bug/same-instance-other-signal", "status": "pass"},
+		{"id": "planck/bug/event-groups-run-in-order", "status": "pass"},
 		{"id": "planck/bug/edit-without-a-phase", "status": "pass"},
 		{"id": "planck/bug/condition-removes-its-system", "status": "pass"},
 		{"id": "planck/bug/errors-that-are-tables", "status": "pass"},

@@ -690,7 +690,7 @@ known("planck/bug/disconnected-conditions-are-freed", "leak", function()
 	eq(alive <= 1, true, `{alive} alive`)
 end)
 
-known("planck/bug/same-instance-other-signal", "never connected", function()
+test("planck/bug/same-instance-other-signal", function()
 	local scheduler, log, system = logged()
 	local function signal()
 		local s = setmetatable({ list = {} }, {
@@ -714,7 +714,7 @@ known("planck/bug/same-instance-other-signal", "never connected", function()
 	eq(take(log), "b")
 end)
 
-known("planck/bug/event-groups-run-in-order", "hash order", function()
+test("planck/bug/event-groups-run-in-order", function()
 	local scheduler, log, system = logged()
 	for i = 1, 12 do
 		local phase = Phase.new(`{i}`)

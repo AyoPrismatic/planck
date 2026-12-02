@@ -382,8 +382,9 @@ function Scheduler:runAll()
 		self:run(dependency)
 	end
 
-	for identifier, dependencyGraph in self._eventDependencyGraphs do
-		local orderedList = dependencyGraph:getOrderedList()
+	for _, identifier in self._eventOrder do
+		local orderedList =
+			self._eventDependencyGraphs[identifier]:getOrderedList()
 		assert(
 			orderedList,
 			`Event Group '{identifier}' contains a circular dependency, check your Pipelines/Phases`
@@ -871,24 +872,26 @@ function Scheduler:_scheduleEvent(instance, event, identifier)
 
 	self._connectedEvents[identifier] = connect(callback)
 	self._eventDependencyGraphs[identifier] = dependencyGraph
+	table.insert(self._eventOrder, identifier)
 end
 
 function Scheduler:_getEventDependencyGraph(instance, event)
 	local name = getEventIdentifier(instance, event)
 	local identifier = name
 	local n = 1
+	local source = self._eventSources[identifier]
 
 	-- another instance or signal can have the same name
 	while
-		self._eventSources[identifier]
-		and self._eventSources[identifier] ~= instance
+		source and (source.instance ~= instance or source.event ~= event)
 	do
 		n += 1
 		identifier = `{name}#{n}`
+		source = self._eventSources[identifier]
 	end
 
-	if not self._connectedEvents[identifier] then
-		self._eventSources[identifier] = instance
+	if not source then
+		self._eventSources[identifier] = { instance = instance, event = event }
 		self:_scheduleEvent(instance, event, identifier)
 	end
 
@@ -900,7 +903,8 @@ function Scheduler:_getGraphOfDependency(dependency)
 		return self._defaultDependencyGraph
 	end
 
-	for _, dependencyGraph in self._eventDependencyGraphs do
+	for _, identifier in self._eventOrder do
+		local dependencyGraph = self._eventDependencyGraphs[identifier]
 		if table.find(dependencyGraph.nodes, dependency) then
 			return dependencyGraph
 		end
@@ -966,6 +970,7 @@ function Scheduler.new(...)
 
 	self._eventSources = {}
 	self._eventDependencyGraphs = {}
+	self._eventOrder = {}
 	self._connectedEvents = {}
 
 	self._phaseToSystems = {}
