@@ -10,9 +10,19 @@ in `test/spec.luau` of the repository.
 - Startup systems were marked as paused, and sent to all viewers, on every system call.
 - A system that removes itself broke the next system call.
 - Replacing a system (hot reload) lost its paused state and its history.
-- Adding a system twice left a dead entry in the list.
+- Adding a system twice, or replacing one with a registered system, left a dead entry in the list.
+- Systems in any phase named "Startup", and startup systems that moved to another phase, stayed paused.
+- Startup systems are shown as paused when they are done, also without other systems. They can still be run by hand.
+- `editSystem` left the old phase in the list.
+- A system that is removed while another hook waits errored.
+
+### Not changed
+
+- `cleanup()` doesn't remove the scheduler from Jabby, which has no function for that.
+- Adding the plugin twice shows the scheduler twice.
+- `getDeltaTime()` after a pause counts from the last attempt, not from the last run.
 
 ### Faster
 
-- 105 systems with Planck and this plugin: -31 to -36% against 0.2.0 (medians of offline Lune runs). One function per
+- 105 systems with Planck and this plugin: -30 to -33% against 0.2.0 (medians of offline Lune runs). One function per
   system is reused.

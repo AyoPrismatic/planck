@@ -30,7 +30,11 @@ export function onEvent<T extends EventInstance, E extends ExtractEvents<T>>(
   instance: T,
   event: E
 ): LuaTuple<
-  [hasNewEvent: Condition, collectEvents: CollectEvents<ExtractEvent<T>[E]>]
+  [
+    hasNewEvent: Condition,
+    collectEvents: CollectEvents<ExtractEvent<T>[E]>,
+    getDisconnectFn: () => () => void
+  ]
 >;
 
 /**
@@ -42,7 +46,11 @@ export function onEvent<T extends EventLike>(
   instance: EventInstance,
   event: T
 ): LuaTuple<
-  [hasNewEvent: Condition, collectEvents: CollectEvents<ExtractEventArgs<T>>]
+  [
+    hasNewEvent: Condition,
+    collectEvents: CollectEvents<ExtractEventArgs<T>>,
+    getDisconnectFn: () => () => void
+  ]
 >;
 
 /**
@@ -53,7 +61,11 @@ export function onEvent<T extends EventLike>(
 export function onEvent<T extends EventLike>(
   instance: T
 ): LuaTuple<
-  [hasNewEvent: Condition, collectEvents: CollectEvents<ExtractEventArgs<T>>]
+  [
+    hasNewEvent: Condition,
+    collectEvents: CollectEvents<ExtractEventArgs<T>>,
+    getDisconnectFn: () => () => void
+  ]
 >;
 
 /** Inverses a given condition. */

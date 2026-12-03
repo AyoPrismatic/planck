@@ -37,9 +37,9 @@ local Scheduler = Planck.Scheduler
 local world = require("@shared/world")
 
 local PlanckRunService = require("@packages/PlanckRunService")
-local runServicePlugin = PlanckRunService.new()
+local runServicePlugin = PlanckRunService.Plugin.new()
 
-local scheduler = scheduler.new(world)
+local scheduler = Scheduler.new(world)
     :addPlugin(runServicePlugin)
 
 return scheduler

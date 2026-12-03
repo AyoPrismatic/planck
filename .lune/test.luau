@@ -27,6 +27,6 @@ for _, command in COMMANDS do
 	stdio.write(result.stdout)
 
 	if not result.ok then
-		return
+		process.exit(1)
 	end
 end

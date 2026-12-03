@@ -39,7 +39,7 @@ local world = require("@shared/world")
 local PlanckJabby = require("@packages/PlanckJabby")
 local jabbyPlugin = PlanckJabby.new()
 
-local scheduler = scheduler.new(world)
+local scheduler = Scheduler.new(world)
     :addPlugin(jabbyPlugin)
 
 return scheduler
