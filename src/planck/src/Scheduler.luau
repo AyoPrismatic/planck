@@ -271,10 +271,26 @@ function Scheduler:runPhase(phase)
 	end
 
 	-- and what was added after it is only in the new list
-	local current = phaseToSystems[phase]
-	if current ~= systems then
-		for _, system in current do
-			if systemInfo[system] and not table.find(systems, system) then
+	local last, visited = systems, nil
+	while phaseToSystems[phase] ~= last do
+		if not visited then
+			visited = {}
+			for _, system in systems do
+				visited[system] = true
+			end
+		end
+
+		last = phaseToSystems[phase]
+		for _, system in last do
+			if
+				not visited[system]
+				and systemInfo[system]
+				and (
+					phaseToSystems[phase] == last
+					or table.find(phaseToSystems[phase], system)
+				)
+			then
+				visited[system] = true
 				self:runSystem(system)
 			end
 		end

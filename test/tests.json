@@ -1,7 +1,7 @@
 {
-	"passed": 75,
+	"passed": 76,
 	"failed": 0,
-	"known_failures": 18,
+	"known_failures": 17,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -73,7 +73,7 @@
 		{"id": "jabby/bug/added-twice-is-listed-once", "status": "pass"},
 		{"id": "jabby/edited-system-keeps-running", "status": "pass"},
 		{"id": "planck/bug/removed-from-every-slot", "status": "pass"},
-		{"id": "planck/bug/chained-changes-of-a-running-phase", "status": "known_failure", "note": "the second addition waits"},
+		{"id": "planck/bug/chained-changes-of-a-running-phase", "status": "pass"},
 		{"id": "planck/bug/condition-of-two-schedulers", "status": "pass"},
 		{"id": "planck/bug/is-not-cleans-up", "status": "pass"},
 		{"id": "planck/bug/startup-waits-for-its-condition", "status": "pass"},

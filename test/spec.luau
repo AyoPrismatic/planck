@@ -860,7 +860,7 @@ test("planck/bug/removed-from-every-slot", function()
 	eq(take(log), "new")
 end)
 
-known("planck/bug/chained-changes-of-a-running-phase", "the second addition waits", function()
+test("planck/bug/chained-changes-of-a-running-phase", function()
 	local scheduler, log, system = logged()
 	local function c()
 		table.insert(log, "C")
