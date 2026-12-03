@@ -142,6 +142,8 @@ local function onEvent<U...>(
 
 	local newEvent = false
 	local queue = {}
+	-- how many arguments, for events that end with nil
+	local counts = {}
 	local first, last = 1, 0
 
 	local connection: ConnectionLike?
@@ -160,7 +162,12 @@ local function onEvent<U...>(
 	local function callback(...)
 		newEvent = true
 		last += 1
-		queue[last] = { ... }
+		local args = { ... }
+		queue[last] = args
+		local count = select("#", ...)
+		if #args ~= count then
+			counts[last] = count
+		end
 	end
 
 	connection = connect(callback)
@@ -172,6 +179,7 @@ local function onEvent<U...>(
 		end
 
 		table.clear(queue)
+		table.clear(counts)
 		first, last = 1, 0
 		return false
 	end
@@ -185,7 +193,12 @@ local function onEvent<U...>(
 
 			if args then
 				queue[first] = nil
+				local count = counts[first]
+				counts[first] = nil
 				first += 1
+				if count then
+					return n, table.unpack(args, 1, count)
+				end
 				return n, table.unpack(args)
 			end
 

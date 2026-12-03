@@ -921,7 +921,7 @@ test("planck/bug/startup-waits-for-its-condition", function()
 	eq(take(log), "start a a")
 end)
 
-known("planck/bug/trailing-nil-arguments", "dropped", function()
+test("planck/bug/trailing-nil-arguments", function()
 	local seen
 	local scheduler = Scheduler.new(1, nil, nil)
 	local function a(...)

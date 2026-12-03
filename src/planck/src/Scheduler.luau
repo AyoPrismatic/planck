@@ -122,8 +122,9 @@ local function createRunner(scheduler)
 		local success, err
 		while true do
 			local system = coroutine.yield(DONE, success, err)
+			local args = scheduler._vargs
 			success, err =
-				xpcall(system, traceback, table.unpack(scheduler._vargs))
+				xpcall(system, traceback, table.unpack(args, 1, args.n))
 		end
 	end)
 
@@ -319,8 +320,9 @@ function Scheduler:_canRun(dependent)
 	local conditions = self._runIfConditions[dependent]
 
 	if conditions then
+		local args = self._vargs
 		for _, runIf in conditions do
-			if runIf(table.unpack(self._vargs)) == false then
+			if runIf(table.unpack(args, 1, args.n)) == false then
 				return false
 			end
 		end
@@ -1009,7 +1011,7 @@ function Scheduler.new(...)
 
 	self._hooks = {}
 
-	self._vargs = { ... }
+	self._vargs = table.pack(...)
 
 	self._eventSources = {}
 	self._eventDependencyGraphs = {}
