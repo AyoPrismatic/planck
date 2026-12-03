@@ -59,6 +59,20 @@ local function getEventIdentifier(instance, event)
 	return `{instance}{event and `@{event}` or ""}`
 end
 
+--- What identifies an event: a signal is the same one, however it was found
+local function getEventSource(instance, event): (any, any)
+	local signal = event
+	if typeof(instance) == "Instance" and type(event) == "string" then
+		signal = (instance :: any)[event]
+	end
+
+	if typeof(signal) == "RBXScriptSignal" then
+		return signal, nil
+	end
+
+	return instance, event
+end
+
 local EVENT_CONNECT_METHODS = { "Connect", "On", "on", "connect" }
 
 export type ConnectionLike = RBXScriptConnection | {
@@ -150,6 +164,13 @@ local function getConnectFunction(instance, event)
 	end
 
 	if type(eventInstance) == "function" then
+		-- a method has a parameter for its object, next to the callback
+		if type(event) == "string" and debug.info(eventInstance, "a") >= 2 then
+			return function(callback)
+				return eventInstance(instance, callback)
+			end
+		end
+
 		return eventInstance
 	elseif typeof(eventInstance) == "RBXScriptSignal" then
 		return function(callback)
@@ -189,6 +210,7 @@ return {
 	isPipeline = isPipeline,
 	getKeys = getKeys,
 	getEventIdentifier = getEventIdentifier,
+	getEventSource = getEventSource,
 	isValidEvent = isValidEvent,
 	getConnectFunction = getConnectFunction :: GetConnectFn<...any>,
 	disconnectEvent = disconnectEvent,

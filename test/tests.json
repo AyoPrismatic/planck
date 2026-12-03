@@ -1,7 +1,7 @@
 {
-	"passed": 77,
+	"passed": 80,
 	"failed": 0,
-	"known_failures": 16,
+	"known_failures": 13,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -78,9 +78,9 @@
 		{"id": "planck/bug/is-not-cleans-up", "status": "pass"},
 		{"id": "planck/bug/startup-waits-for-its-condition", "status": "pass"},
 		{"id": "planck/bug/trailing-nil-arguments", "status": "pass"},
-		{"id": "planck/bug/named-methods-get-their-object", "status": "known_failure", "note": "called without self"},
-		{"id": "planck/bug/renamed-instances-keep-their-group", "status": "known_failure", "note": "a second group"},
-		{"id": "planck/bug/connect-can-fail-once", "status": "known_failure", "note": "no graph afterwards"},
+		{"id": "planck/bug/named-methods-get-their-object", "status": "pass"},
+		{"id": "planck/bug/renamed-instances-keep-their-group", "status": "pass"},
+		{"id": "planck/bug/connect-can-fail-once", "status": "pass"},
 		{"id": "planck/bug/cleanup-goes-on-after-an-error", "status": "pass"},
 		{"id": "planck/bug/delta-time-after-replacing-itself", "status": "known_failure", "note": "errors"},
 		{"id": "planck/bug/circular-groups-report-again", "status": "known_failure", "note": "silent for good"},

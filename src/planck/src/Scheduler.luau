@@ -15,6 +15,7 @@ local isPipeline = utils.isPipeline
 
 local isValidEvent = utils.isValidEvent
 local getEventIdentifier = utils.getEventIdentifier
+local getEventSource = utils.getEventSource
 
 -- Recent errors in Planks itself
 local recentLogs = {}
@@ -405,12 +406,11 @@ function Scheduler:runAll()
 		self:run(dependency)
 	end
 
-	for _, identifier in self._eventOrder do
-		local orderedList =
-			self._eventDependencyGraphs[identifier]:getOrderedList()
+	for _, group in self._eventGroups do
+		local orderedList = group.dependencyGraph:getOrderedList()
 		assert(
 			orderedList,
-			`Event Group '{identifier}' contains a circular dependency, check your Pipelines/Phases`
+			`Event Group '{group.identifier}' contains a circular dependency, check your Pipelines/Phases`
 		)
 		for _, dependency in orderedList do
 			self:run(dependency)
@@ -872,7 +872,8 @@ function Scheduler:_addBuiltins()
 	end
 end
 
-function Scheduler:_scheduleEvent(instance, event, identifier)
+function Scheduler:_scheduleEvent(instance, event)
+	local identifier = getEventIdentifier(instance, event)
 	local connect = utils.getConnectFunction(instance, event)
 	assert(
 		connect,
@@ -903,32 +904,38 @@ function Scheduler:_scheduleEvent(instance, event, identifier)
 		end
 	end
 
-	self._connectedEvents[identifier] = connect(callback)
+	local connection = connect(callback)
+
+	-- another instance or signal can have the same name
+	local n = 1
+	while self._connectedEvents[identifier] do
+		n += 1
+		identifier = `{getEventIdentifier(instance, event)}#{n}`
+	end
+
+	local source, sourceEvent = getEventSource(instance, event)
+	table.insert(self._eventGroups, {
+		identifier = identifier,
+		source = source,
+		event = sourceEvent,
+		dependencyGraph = dependencyGraph,
+	})
+	self._connectedEvents[identifier] = connection or true
 	self._eventDependencyGraphs[identifier] = dependencyGraph
-	table.insert(self._eventOrder, identifier)
+
+	return dependencyGraph
 end
 
 function Scheduler:_getEventDependencyGraph(instance, event)
-	local name = getEventIdentifier(instance, event)
-	local identifier = name
-	local n = 1
-	local source = self._eventSources[identifier]
+	local source, sourceEvent = getEventSource(instance, event)
 
-	-- another instance or signal can have the same name
-	while
-		source and (source.instance ~= instance or source.event ~= event)
-	do
-		n += 1
-		identifier = `{name}#{n}`
-		source = self._eventSources[identifier]
+	for _, group in self._eventGroups do
+		if group.source == source and group.event == sourceEvent then
+			return group.dependencyGraph
+		end
 	end
 
-	if not source then
-		self._eventSources[identifier] = { instance = instance, event = event }
-		self:_scheduleEvent(instance, event, identifier)
-	end
-
-	return self._eventDependencyGraphs[identifier]
+	return self:_scheduleEvent(instance, event)
 end
 
 function Scheduler:_getGraphOfDependency(dependency)
@@ -936,10 +943,9 @@ function Scheduler:_getGraphOfDependency(dependency)
 		return self._defaultDependencyGraph
 	end
 
-	for _, identifier in self._eventOrder do
-		local dependencyGraph = self._eventDependencyGraphs[identifier]
-		if table.find(dependencyGraph.nodes, dependency) then
-			return dependencyGraph
+	for _, group in self._eventGroups do
+		if table.find(group.dependencyGraph.nodes, dependency) then
+			return group.dependencyGraph
 		end
 	end
 
@@ -1013,9 +1019,8 @@ function Scheduler.new(...)
 
 	self._vargs = table.pack(...)
 
-	self._eventSources = {}
+	self._eventGroups = {}
 	self._eventDependencyGraphs = {}
-	self._eventOrder = {}
 	self._connectedEvents = {}
 
 	self._phaseToSystems = {}

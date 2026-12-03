@@ -945,7 +945,7 @@ test("planck/bug/trailing-nil-arguments", function()
 	eq(select("#", nextEvent()), 2)
 end)
 
-known("planck/bug/named-methods-get-their-object", "called without self", function()
+test("planck/bug/named-methods-get-their-object", function()
 	local got = {}
 	local signal = { name = "s" }
 	function signal:connect(callback)
@@ -966,7 +966,7 @@ known("planck/bug/named-methods-get-their-object", "called without self", functi
 	eq(type(got.plain), "function")
 end)
 
-known("planck/bug/renamed-instances-keep-their-group", "a second group", function()
+test("planck/bug/renamed-instances-keep-their-group", function()
 	local scheduler, log, system = logged()
 	local a, b, c = Phase.new("a"), Phase.new("b"), Phase.new("c")
 	local bindable = H.instance("BindableEvent", "Before")
@@ -979,7 +979,7 @@ known("planck/bug/renamed-instances-keep-their-group", "a second group", functio
 	eq(take(log), "a b c")
 end)
 
-known("planck/bug/connect-can-fail-once", "no graph afterwards", function()
+test("planck/bug/connect-can-fail-once", function()
 	local scheduler, log, system = logged()
 	local tries, fire = 0, nil
 	local signal = {}
