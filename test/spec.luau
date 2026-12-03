@@ -906,7 +906,7 @@ test("planck/bug/is-not-cleans-up", function()
 	eq(#bindable.Event.list, 0)
 end)
 
-known("planck/bug/startup-waits-for-its-condition", "used up by the first try", function()
+test("planck/bug/startup-waits-for-its-condition", function()
 	local scheduler, log, system = logged()
 	local ready = false
 	scheduler:addRunCondition(Pipeline.Startup, function()

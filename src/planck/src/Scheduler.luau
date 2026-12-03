@@ -283,7 +283,7 @@ end
 
 function Scheduler:runPipeline(pipeline)
 	if self:_canRun(pipeline) == false then
-		return
+		return false
 	end
 
 	local orderedList = pipeline.dependencyGraph:getOrderedList()
@@ -295,6 +295,8 @@ function Scheduler:runPipeline(pipeline)
 	for _, phase in orderedList do
 		self:runPhase(phase)
 	end
+
+	return true
 end
 
 function Scheduler:_canRun(dependent)
@@ -339,8 +341,7 @@ function Scheduler:run(dependent)
 
 	-- its run condition allows it once
 	if not self._started then
-		self._started = true
-		self:runPipeline(Pipeline.Startup)
+		self._started = self:runPipeline(Pipeline.Startup)
 	end
 
 	local systemFn = getSystem(dependent)
@@ -813,8 +814,14 @@ function Scheduler:addRunCondition(dependent, fn)
 		self._runIfConditions[dependent] = {}
 	end
 
-	if not table.find(self._runIfConditions[dependent], fn) then
-		table.insert(self._runIfConditions[dependent], fn)
+	local list = self._runIfConditions[dependent]
+	if not table.find(list, fn) then
+		-- runOnce() of the startup phases stays the last one, it is used up when the others allow the run
+		table.insert(
+			list,
+			if self._runsOnce[dependent] then #list else #list + 1,
+			fn
+		)
 		conditions.useCondition(fn)
 	end
 
@@ -829,8 +836,10 @@ function Scheduler:_addBuiltins()
 	self._defaultDependencyGraph:insert(self._defaultPhase)
 
 	self:addRunCondition(Pipeline.Startup, conditions.runOnce())
+	self._runsOnce[Pipeline.Startup] = true
 	for _, phase in Pipeline.Startup.dependencyGraph.nodes do
 		self:addRunCondition(phase, conditions.runOnce())
+		self._runsOnce[phase] = true
 	end
 end
 
@@ -984,6 +993,7 @@ function Scheduler.new(...)
 	self._systemInfo = {}
 
 	self._runIfConditions = {}
+	self._runsOnce = {}
 
 	self._plugins = {}
 
