@@ -1,7 +1,7 @@
 {
-	"passed": 88,
+	"passed": 93,
 	"failed": 0,
-	"known_failures": 5,
+	"known_failures": 0,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -91,10 +91,10 @@
 		{"id": "runservice/bug/what-was-added-before-the-plugin-runs", "status": "pass"},
 		{"id": "runservice/bug/added-twice", "status": "pass"},
 		{"id": "runservice/relative-to-heartbeat-phases", "status": "pass"},
-		{"id": "jabby/bug/a-phase-named-startup", "status": "known_failure", "note": "paused after one run"},
-		{"id": "jabby/bug/only-startup-systems", "status": "known_failure", "note": "never shown as paused"},
-		{"id": "jabby/bug/moved-systems", "status": "known_failure", "note": "old phase, and startup systems stay paused"},
-		{"id": "jabby/bug/replace-with-a-registered-system", "status": "known_failure", "note": "a row stays"},
-		{"id": "jabby/bug/removed-while-a-hook-waits", "status": "known_failure", "note": "unknown system"}
+		{"id": "jabby/bug/a-phase-named-startup", "status": "pass"},
+		{"id": "jabby/bug/only-startup-systems", "status": "pass"},
+		{"id": "jabby/bug/moved-systems", "status": "pass"},
+		{"id": "jabby/bug/replace-with-a-registered-system", "status": "pass"},
+		{"id": "jabby/bug/removed-while-a-hook-waits", "status": "pass"}
 	]
 }

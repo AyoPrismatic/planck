@@ -728,6 +728,11 @@ function Scheduler:editSystem(system, newPhase)
 	table.insert(self._phaseToSystems[newPhase], systemFn)
 
 	systemInfo.phase = newPhase
+
+	for _, observer in self._editObservers do
+		observer(systemInfo)
+	end
+
 	return self
 end
 
@@ -1084,6 +1089,8 @@ function Scheduler.new(...)
 
 	self._runIfConditions = {}
 	self._runsOnce = {}
+	-- functions that planck-jabby adds, called after editSystem()
+	self._editObservers = {}
 
 	self._plugins = {}
 
