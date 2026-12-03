@@ -831,4 +831,367 @@ test("jabby/edited-system-keeps-running", function()
 	eq(string.find(names(jabby), "paused", 1, true), nil)
 end)
 
+-- From the GPT 6.2 Sol review ----------------------------------------------------------------------
+
+known("planck/bug/removed-from-every-slot", "an old slot comes back", function()
+	local scheduler, log, system = logged()
+	local a, b = Phase.new("a"), Phase.new("b")
+	local twice = system("x")
+	scheduler:insert(a):insert(b)
+	scheduler:addSystem(twice, a):addSystem(twice, b)
+	scheduler:runAll()
+	eq(take(log), "x x", "added twice runs twice")
+	scheduler:removeSystem(twice)
+	scheduler:runAll()
+	eq(take(log), "")
+	scheduler:addSystem(twice, a)
+	scheduler:runAll()
+	eq(take(log), "x")
+
+	local old, target = system("old"), system("new")
+	scheduler:removeSystem(twice)
+	scheduler:addSystem(old, a):addSystem(target, b)
+	scheduler:replaceSystem(old, target)
+	scheduler:runAll()
+	eq(take(log), "new new")
+	scheduler:removeSystem(target)
+	scheduler:addSystem(target, b)
+	scheduler:runAll()
+	eq(take(log), "new")
+end)
+
+known("planck/bug/chained-changes-of-a-running-phase", "the second addition waits", function()
+	local scheduler, log, system = logged()
+	local function c()
+		table.insert(log, "C")
+		scheduler:removeSystem(c)
+		scheduler:addSystem(system("D"))
+	end
+	local function a()
+		table.insert(log, "A")
+		scheduler:removeSystem(a)
+		scheduler:addSystem(c)
+	end
+	scheduler:addSystem(a):addSystem(system("B"))
+	scheduler:runAll()
+	eq(take(log), "A B C D")
+end)
+
+known("planck/bug/condition-of-two-schedulers", "disconnected by the first", function()
+	local one, log, system = logged()
+	local two = Scheduler.new()
+	local bindable = H.instance("BindableEvent", "Shared")
+	local has = Planck.onEvent(bindable, "Event")
+	local a, b, c = system("a"), system("b"), system("c")
+	one:addSystem(a):addSystem(b):addRunCondition(a, has):addRunCondition(b, has)
+	two:addSystem(c):addRunCondition(c, has)
+	one:removeSystem(a)
+	one:cleanup()
+	one:cleanup()
+	eq(#bindable.Event.list, 1)
+	bindable:Fire()
+	two:runAll()
+	eq(take(log), "c")
+	two:removeSystem(c)
+	eq(#bindable.Event.list, 0)
+end)
+
+known("planck/bug/is-not-cleans-up", "stays connected", function()
+	local scheduler, _, system = logged()
+	local bindable = H.instance("BindableEvent", "Not")
+	local a = system("a")
+	scheduler:addSystem(a):addRunCondition(a, Planck.isNot(Planck.isNot((Planck.onEvent(bindable, "Event")))))
+	eq(#bindable.Event.list, 1)
+	scheduler:removeSystem(a)
+	eq(#bindable.Event.list, 0)
+end)
+
+known("planck/bug/startup-waits-for-its-condition", "used up by the first try", function()
+	local scheduler, log, system = logged()
+	local ready = false
+	scheduler:addRunCondition(Pipeline.Startup, function()
+		return ready
+	end)
+	scheduler:addSystem(system("start"), Phase.Startup):addSystem(system("a"))
+	scheduler:runAll()
+	eq(take(log), "a")
+	ready = true
+	scheduler:runAll()
+	scheduler:runAll()
+	eq(take(log), "start a a")
+end)
+
+known("planck/bug/trailing-nil-arguments", "dropped", function()
+	local seen
+	local scheduler = Scheduler.new(1, nil, nil)
+	local function a(...)
+		seen = `{seen}{select("#", ...)}`
+	end
+	scheduler:addSystem(a):addRunCondition(a, function(...)
+		seen = `{select("#", ...)}`
+		return true
+	end)
+	scheduler:runAll()
+	eq(seen, "33")
+	local bindable = H.instance("BindableEvent", "Arity")
+	local has, collect = Planck.onEvent(bindable, "Event")
+	bindable:Fire(nil, 2, nil)
+	bindable:Fire()
+	bindable:Fire(nil)
+	eq(has(), true)
+	local nextEvent = collect()
+	eq(select("#", nextEvent()), 4)
+	eq(select("#", nextEvent()), 1)
+	eq(select("#", nextEvent()), 2)
+end)
+
+known("planck/bug/named-methods-get-their-object", "called without self", function()
+	local got = {}
+	local signal = { name = "s" }
+	function signal:connect(callback)
+		got.self, got.callback = self, callback
+		return function() end
+	end
+	Planck.onEvent(signal, "connect")
+	eq(got.self, signal)
+	eq(type(got.callback), "function")
+	-- a function without self under a string key keeps working
+	local plain = {
+		listen = function(callback)
+			got.plain = callback
+			return function() end
+		end,
+	}
+	Planck.onEvent(plain, "listen")
+	eq(type(got.plain), "function")
+end)
+
+known("planck/bug/renamed-instances-keep-their-group", "a second group", function()
+	local scheduler, log, system = logged()
+	local a, b, c = Phase.new("a"), Phase.new("b"), Phase.new("c")
+	local bindable = H.instance("BindableEvent", "Before")
+	scheduler:insert(a, bindable, "Event")
+	bindable.Name = "After"
+	scheduler:insert(b, bindable, "Event"):insert(c, bindable.Event)
+	scheduler:addSystem(system("c"), c):addSystem(system("b"), b):addSystem(system("a"), a)
+	eq(#bindable.Event.list, 1)
+	bindable:Fire()
+	eq(take(log), "a b c")
+end)
+
+known("planck/bug/connect-can-fail-once", "no graph afterwards", function()
+	local scheduler, log, system = logged()
+	local tries, fire = 0, nil
+	local signal = {}
+	function signal:Connect(callback)
+		tries += 1
+		if tries == 1 then
+			error("not yet")
+		end
+		fire = callback
+		return function() end
+	end
+	local a = Phase.new("a")
+	scheduler:addSystem(system("a"), a)
+	throws(function()
+		scheduler:insert(a, signal)
+	end, "not yet")
+	scheduler:insert(a, signal)
+	fire()
+	eq(take(log), "a")
+end)
+
+known("planck/bug/cleanup-goes-on-after-an-error", "stops", function()
+	local scheduler = logged()
+	local cleaned = false
+	scheduler:insert(Phase.new("a"), function()
+		return function()
+			error("disconnect")
+		end
+	end)
+	scheduler:addPlugin({
+		build = function() end,
+		cleanup = function()
+			cleaned = true
+		end,
+	})
+	scheduler:cleanup()
+	eq(cleaned, true)
+end)
+
+known("planck/bug/delta-time-after-replacing-itself", "errors", function()
+	local scheduler, log, system = logged()
+	local function a()
+		scheduler:replaceSystem(a, system("b"))
+		table.insert(log, type(scheduler:getDeltaTime()))
+	end
+	scheduler:addSystem(a)
+	scheduler:runAll()
+	eq(take(log), "number")
+end)
+
+known("planck/bug/circular-groups-report-again", "silent for good", function()
+	local scheduler = logged()
+	local a, b = Phase.new("a"), Phase.new("b")
+	local bindable = H.instance("BindableEvent", "Circle2")
+	scheduler:insert(a, bindable, "Event"):insert(b, bindable, "Event"):insertAfter(a, b)
+	bindable:Fire()
+	bindable:Fire()
+	task.wait()
+	eq(#H.takeErrors(), 1)
+	task.wait(11)
+	bindable:Fire()
+	task.wait()
+	eq(#H.takeErrors(), 1)
+end)
+
+known("planck/bug/unnamed-phases-have-their-line", "only the script", function()
+	local one = Phase.new()
+	local two = Phase.new()
+	eq(tostring(one) ~= tostring(two), true)
+	eq(string.match(tostring(Pipeline.new()), ":%d+$") ~= nil, true)
+end)
+
+known("planck/bug/results-are-not-kept", "kept by the idle thread", function()
+	local scheduler = logged()
+	local weak = setmetatable({}, { __mode = "v" })
+	scheduler:addSystem(function()
+		local result = table.create(100, 1)
+		weak[1] = result
+		return result
+	end)
+	scheduler:runAll()
+	H.collect()
+	eq(weak[1], nil)
+end)
+
+local function plugged()
+	local scheduler, log, system = logged()
+	scheduler:addPlugin(PlanckRunService.Plugin.new())
+	return scheduler, log, system
+end
+
+known("runservice/bug/schedulers-don't-share-a-graph", "they do", function()
+	local one, log, system = plugged()
+	local two, log2, system2 = plugged()
+	local extra = Phase.new("extra")
+	one:insert(extra)
+	one:addSystem(system("one"), extra)
+	two:addSystem(system2("two"), extra)
+	H.fire(RunService.Heartbeat, 1 / 60)
+	eq(take(log), "one")
+	eq(take(log2), "")
+	one:cleanup()
+	two:cleanup()
+end)
+
+known("runservice/bug/run-all-runs-heartbeat-once", "twice, and past its condition", function()
+	local scheduler, log, system = plugged()
+	local allowed = true
+	scheduler:addSystem(system("update"))
+	scheduler:addSystem(system("render"), PlanckRunService.Phases.PreRender)
+	scheduler:addRunCondition(PlanckRunService.Pipelines.Heartbeat, function()
+		return allowed
+	end)
+	scheduler:runAll()
+	eq(take(log), "render update")
+	allowed = false
+	scheduler:runAll()
+	eq(take(log), "render")
+	scheduler:cleanup()
+end)
+
+known("runservice/bug/what-was-added-before-the-plugin-runs", "never", function()
+	local scheduler, log, system = logged()
+	local early = Phase.new("early")
+	scheduler:insert(early):addSystem(system("early"), early):addSystem(system("untagged"))
+	scheduler:addPlugin(PlanckRunService.Plugin.new())
+	scheduler:addSystem(system("update"))
+	H.fire(RunService.Heartbeat, 1 / 60)
+	eq(take(log), "early untagged update")
+	scheduler:cleanup()
+end)
+
+known("runservice/bug/added-twice", "runs twice", function()
+	local scheduler, log, system = plugged()
+	scheduler:addPlugin(PlanckRunService.Plugin.new())
+	scheduler:addSystem(system("update"))
+	H.fire(RunService.Heartbeat, 1 / 60)
+	eq(take(log), "update")
+	scheduler:cleanup()
+end)
+
+test("runservice/relative-to-heartbeat-phases", function()
+	local scheduler, log, system = plugged()
+	local before, after = Phase.new("before"), Phase.new("after")
+	scheduler:insertBefore(before, PlanckRunService.Phases.Update):insertAfter(after, PlanckRunService.Phases.Update)
+	scheduler:addSystem(system("after"), after):addSystem(system("update")):addSystem(system("before"), before)
+	H.fire(RunService.Heartbeat, 1 / 60)
+	eq(take(log), "before update after")
+	scheduler:run(PlanckRunService.Pipelines.Heartbeat)
+	eq(take(log), "before update after")
+	scheduler:cleanup()
+end)
+
+known("jabby/bug/a-phase-named-startup", "paused after one run", function()
+	local scheduler, _, log, system = debugged()
+	local phase = Phase.new("Startup")
+	scheduler:insert(phase):addSystem(system("a"), phase)
+	scheduler:run(phase)
+	scheduler:run(phase)
+	eq(take(log), "a a")
+end)
+
+known("jabby/bug/only-startup-systems", "never shown as paused", function()
+	local scheduler, jabby, log, system = debugged()
+	local start = system("start")
+	scheduler:addSystem({ system = start, name = "start" }, Phase.Startup)
+	scheduler:runAll()
+	eq(names(jabby), "start:Startup paused")
+	scheduler:run(start) -- by hand it runs again, as without Jabby
+	eq(take(log), "start start")
+end)
+
+known("jabby/bug/moved-systems", "old phase, and startup systems stay paused", function()
+	local scheduler, jabby, log, system = debugged()
+	local moved = Phase.new("moved")
+	local start, a = system("start"), system("a")
+	scheduler:insert(moved)
+	scheduler:addSystem({ system = start, name = "start" }, Phase.Startup):addSystem({ system = a, name = "a" })
+	scheduler:runAll()
+	take(log)
+	scheduler:editSystem(start, moved)
+	scheduler:editSystem(a, moved)
+	eq(names(jabby), "a:moved, start:moved")
+	scheduler:runAll()
+	eq(take(log), "start a")
+end)
+
+known("jabby/bug/replace-with-a-registered-system", "a row stays", function()
+	local scheduler, jabby, _, system = debugged()
+	local a, b = system("a"), system("b")
+	scheduler:addSystem({ system = a, name = "a" }):addSystem({ system = b, name = "b" })
+	scheduler:replaceSystem(a, { system = b, name = "b" })
+	eq(names(jabby), "b:Default")
+	scheduler:removeSystem(b)
+	eq(names(jabby), "")
+end)
+
+known("jabby/bug/removed-while-a-hook-waits", "unknown system", function()
+	local scheduler, _, log, system = debugged()
+	scheduler:_addHook("SystemCall", function(info)
+		return function()
+			task.wait(0.1)
+			info.nextFn()
+		end
+	end)
+	local a = system("a")
+	scheduler:addSystem(a)
+	task.spawn(scheduler.runAll, scheduler)
+	scheduler:removeSystem(a)
+	task.wait(0.5)
+	eq(#H.takeErrors(), 0)
+	eq(take(log), "a") -- as without Jabby
+end)
+
 H.finish("test/tests.json")

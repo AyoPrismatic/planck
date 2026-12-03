@@ -1,7 +1,7 @@
 {
-	"passed": 69,
+	"passed": 70,
 	"failed": 0,
-	"known_failures": 0,
+	"known_failures": 23,
 	"tests": [
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
@@ -71,6 +71,30 @@
 		{"id": "planck/bug/a-hook-calls-twice", "status": "pass"},
 		{"id": "jabby/bug/replace-keeps-paused", "status": "pass"},
 		{"id": "jabby/bug/added-twice-is-listed-once", "status": "pass"},
-		{"id": "jabby/edited-system-keeps-running", "status": "pass"}
+		{"id": "jabby/edited-system-keeps-running", "status": "pass"},
+		{"id": "planck/bug/removed-from-every-slot", "status": "known_failure", "note": "an old slot comes back"},
+		{"id": "planck/bug/chained-changes-of-a-running-phase", "status": "known_failure", "note": "the second addition waits"},
+		{"id": "planck/bug/condition-of-two-schedulers", "status": "known_failure", "note": "disconnected by the first"},
+		{"id": "planck/bug/is-not-cleans-up", "status": "known_failure", "note": "stays connected"},
+		{"id": "planck/bug/startup-waits-for-its-condition", "status": "known_failure", "note": "used up by the first try"},
+		{"id": "planck/bug/trailing-nil-arguments", "status": "known_failure", "note": "dropped"},
+		{"id": "planck/bug/named-methods-get-their-object", "status": "known_failure", "note": "called without self"},
+		{"id": "planck/bug/renamed-instances-keep-their-group", "status": "known_failure", "note": "a second group"},
+		{"id": "planck/bug/connect-can-fail-once", "status": "known_failure", "note": "no graph afterwards"},
+		{"id": "planck/bug/cleanup-goes-on-after-an-error", "status": "known_failure", "note": "stops"},
+		{"id": "planck/bug/delta-time-after-replacing-itself", "status": "known_failure", "note": "errors"},
+		{"id": "planck/bug/circular-groups-report-again", "status": "known_failure", "note": "silent for good"},
+		{"id": "planck/bug/unnamed-phases-have-their-line", "status": "known_failure", "note": "only the script"},
+		{"id": "planck/bug/results-are-not-kept", "status": "known_failure", "note": "kept by the idle thread"},
+		{"id": "runservice/bug/schedulers-don't-share-a-graph", "status": "known_failure", "note": "they do"},
+		{"id": "runservice/bug/run-all-runs-heartbeat-once", "status": "known_failure", "note": "twice, and past its condition"},
+		{"id": "runservice/bug/what-was-added-before-the-plugin-runs", "status": "known_failure", "note": "never"},
+		{"id": "runservice/bug/added-twice", "status": "known_failure", "note": "runs twice"},
+		{"id": "runservice/relative-to-heartbeat-phases", "status": "pass"},
+		{"id": "jabby/bug/a-phase-named-startup", "status": "known_failure", "note": "paused after one run"},
+		{"id": "jabby/bug/only-startup-systems", "status": "known_failure", "note": "never shown as paused"},
+		{"id": "jabby/bug/moved-systems", "status": "known_failure", "note": "old phase, and startup systems stay paused"},
+		{"id": "jabby/bug/replace-with-a-registered-system", "status": "known_failure", "note": "a row stays"},
+		{"id": "jabby/bug/removed-while-a-hook-waits", "status": "known_failure", "note": "unknown system"}
 	]
 }
