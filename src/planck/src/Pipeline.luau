@@ -66,7 +66,10 @@ end
 --- Creates a new Pipeline, with an optional name to use for debugging.
 --- When no name is provided, the script and line number will be used.
 function Pipeline.new(name: string?)
-	name = name or debug.info(2, "sl")
+	if not name then
+		local source, line = debug.info(2, "sl")
+		name = `{source}:{line}`
+	end
 	return setmetatable({
 		_name = name,
 		_type = "pipeline",

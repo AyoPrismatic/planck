@@ -21,6 +21,21 @@ local getEventSource = utils.getEventSource
 local recentLogs = {}
 local timeLastLogged = os.clock()
 
+--- Tells if an error wasn't reported in the last 10 seconds
+local function isNewError(err): boolean
+	local now = os.clock()
+	if now - timeLastLogged > 10 then
+		timeLastLogged = now
+		recentLogs = {}
+	end
+
+	if recentLogs[err] then
+		return false
+	end
+	recentLogs[err] = true
+	return true
+end
+
 --- @type SystemFn ((U...) -> any)
 --- @within Scheduler
 
@@ -76,13 +91,20 @@ end
 --- This must be used within a registered system.
 function Scheduler:getDeltaTime()
 	local systemFn = debug.info(2, "f")
-	if not systemFn or not self._systemInfo[systemFn] then
+	local systemInfo = systemFn and self._systemInfo[systemFn]
+	if systemInfo then
+		return systemInfo.deltaTime or 0
+	end
+
+	-- it removed or replaced itself
+	local deltaTime = systemFn and self._lastDeltaTimes[systemFn]
+	if not deltaTime then
 		error(
 			"Scheduler:getDeltaTime() must be used within a registered system"
 		)
 	end
 
-	return self._systemInfo[systemFn].deltaTime or 0
+	return deltaTime
 end
 
 -- Inspiration from https://github.com/matter-ecs/matter <3
@@ -126,6 +148,9 @@ local function createRunner(scheduler)
 			local args = scheduler._vargs
 			success, err =
 				xpcall(system, traceback, table.unpack(args, 1, args.n))
+			if success then
+				err = nil -- what the system returned
+			end
 		end
 	end)
 
@@ -204,11 +229,6 @@ function Scheduler:runSystem(system)
 	systemInfo.deltaTime = now - (systemInfo.lastTime or now)
 	systemInfo.lastTime = now
 
-	if now - timeLastLogged > 10 then
-		timeLastLogged = now
-		recentLogs = {}
-	end
-
 	if self._hasCallHooks then
 		-- on the info itself: a weak table can't free values that lead to their key
 		local calls = systemInfo._calls
@@ -224,12 +244,11 @@ function Scheduler:runSystem(system)
 				then calls.hooked
 				else calls.outer
 		)
-		if not success and not recentLogs[err] then
+		if not success and isNewError(err) then
 			task.spawn(error, err, 0)
 			warn(
 				`Planck: Error occurred while running hooks, this error will be ignored for 10 seconds`
 			)
-			recentLogs[err] = true
 			hooks.systemError(
 				self,
 				systemInfo,
@@ -734,6 +753,7 @@ function Scheduler:removeSystem(system)
 		end
 	end
 	self._systemInfo[systemFn] = nil
+	self._lastDeltaTimes[systemFn] = systemInfo.deltaTime
 
 	local runConditions = self._runIfConditions[systemFn]
 	if runConditions then
@@ -790,6 +810,7 @@ function Scheduler:replaceSystem(old, new)
 	hooks.systemReplace(self, copy, oldSystemInfo)
 
 	self._systemInfo[oldSystemFn] = nil
+	self._lastDeltaTimes[oldSystemFn] = oldSystemInfo.deltaTime
 	self._systemInfo[newSystemFn] = oldSystemInfo
 
 	local runConditions = self._runIfConditions[oldSystemFn]
@@ -888,12 +909,11 @@ function Scheduler:_scheduleEvent(instance, event)
 		if orderedList == nil then
 			local err =
 				`Event Group '{identifier}' contains a circular dependency, check your Pipelines/Phases`
-			if not recentLogs[err] then
+			if isNewError(err) then
 				task.spawn(error, err, 0)
 				warn(
 					`Planck: Error occurred while running event, this error will be ignored for 10 seconds`
 				)
-				recentLogs[err] = true
 			end
 
 			return
@@ -1025,6 +1045,7 @@ function Scheduler.new(...)
 
 	self._phaseToSystems = {}
 	self._systemInfo = {}
+	self._lastDeltaTimes = setmetatable({}, { __mode = "k" })
 
 	self._runIfConditions = {}
 	self._runsOnce = {}
