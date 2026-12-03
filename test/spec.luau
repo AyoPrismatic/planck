@@ -1071,7 +1071,7 @@ local function plugged()
 	return scheduler, log, system
 end
 
-known("runservice/bug/schedulers-don't-share-a-graph", "they do", function()
+test("runservice/bug/schedulers-don't-share-a-graph", function()
 	local one, log, system = plugged()
 	local two, log2, system2 = plugged()
 	local extra = Phase.new("extra")
@@ -1085,7 +1085,7 @@ known("runservice/bug/schedulers-don't-share-a-graph", "they do", function()
 	two:cleanup()
 end)
 
-known("runservice/bug/run-all-runs-heartbeat-once", "twice, and past its condition", function()
+test("runservice/bug/run-all-runs-heartbeat-once", function()
 	local scheduler, log, system = plugged()
 	local allowed = true
 	scheduler:addSystem(system("update"))
@@ -1101,7 +1101,7 @@ known("runservice/bug/run-all-runs-heartbeat-once", "twice, and past its conditi
 	scheduler:cleanup()
 end)
 
-known("runservice/bug/what-was-added-before-the-plugin-runs", "never", function()
+test("runservice/bug/what-was-added-before-the-plugin-runs", function()
 	local scheduler, log, system = logged()
 	local early = Phase.new("early")
 	scheduler:insert(early):addSystem(system("early"), early):addSystem(system("untagged"))
@@ -1112,7 +1112,7 @@ known("runservice/bug/what-was-added-before-the-plugin-runs", "never", function(
 	scheduler:cleanup()
 end)
 
-known("runservice/bug/added-twice", "runs twice", function()
+test("runservice/bug/added-twice", function()
 	local scheduler, log, system = plugged()
 	scheduler:addPlugin(PlanckRunService.Plugin.new())
 	scheduler:addSystem(system("update"))

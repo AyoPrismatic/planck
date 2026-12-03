@@ -216,6 +216,18 @@ function DependencyGraph:insert(node)
 	return self
 end
 
+function DependencyGraph:clone()
+	local copy = DependencyGraph.new()
+	copy.nodes = table.clone(self.nodes)
+	for i, row in self.matrix.matrix do
+		copy.matrix.matrix[i] = table.clone(row)
+	end
+	copy.matrix.length = self.matrix.length
+	copy.matrix.width = self.matrix.width
+
+	return copy
+end
+
 function DependencyGraph.new<T>(): DependencyGraph<T>
 	return setmetatable({
 		nodes = {},

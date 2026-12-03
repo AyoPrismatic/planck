@@ -88,17 +88,24 @@ Pipelines.PreSimulation = Pipeline.new("PreSimulationPipeline")
 Pipelines.PostSimulation = Pipeline.new("PostSimulationPipeline")
 	:insert(Phases.PostSimulation)
 
+-- the order of a frame, for scheduler:runAll()
+local EVENTS =
+	{ "PreRender", "PreAnimation", "PreSimulation", "PostSimulation", "Heartbeat" }
+
 local Plugin = {}
 Plugin.__index = Plugin
 
 function Plugin:build<U...>(scheduler: Scheduler<U...>)
-	for event, pipeline in pairs(Pipelines) do
-		scheduler:insert(pipeline, RunService, event)
+	local _scheduler = scheduler :: any
+	if _scheduler._defaultPipeline == Pipelines.Heartbeat then
+		return -- added twice
 	end
 
-	local _scheduler = scheduler :: any
-	_scheduler._defaultDependencyGraph = (Pipelines.Heartbeat :: any).dependencyGraph
-	_scheduler._defaultPhase = Phases.Update
+	for _, event in EVENTS do
+		scheduler:insert((Pipelines :: any)[event], RunService, event)
+	end
+
+	_scheduler:_setDefaultPipeline(Pipelines.Heartbeat, Phases.Update)
 end
 
 function Plugin.new()

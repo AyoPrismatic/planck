@@ -323,7 +323,10 @@ function Scheduler:runPipeline(pipeline)
 		return false
 	end
 
-	local orderedList = pipeline.dependencyGraph:getOrderedList()
+	-- a scheduler can have its own version of a pipeline
+	local dependencyGraph = self._pipelineGraphs[pipeline]
+		or pipeline.dependencyGraph
+	local orderedList = dependencyGraph:getOrderedList()
 	assert(
 		orderedList,
 		`Pipeline {pipeline} contains a circular dependency, check it's Phases`
@@ -421,8 +424,11 @@ function Scheduler:runAll()
 		"Default Group contains a circular dependency, check your Pipelines/Phases"
 	)
 
-	for _, dependency in orderedDefaults do
-		self:run(dependency)
+	-- the phases of a pipeline run with it
+	if not self._defaultPipeline then
+		for _, dependency in orderedDefaults do
+			self:run(dependency)
+		end
 	end
 
 	for _, group in self._eventGroups do
@@ -878,6 +884,34 @@ function Scheduler:addRunCondition(dependent, fn)
 	return self
 end
 
+--- Makes a pipeline that runs on an event the default group of this scheduler.
+--- What was in the old default group runs before the new default phase.
+function Scheduler:_setDefaultPipeline(pipeline, phase)
+	local dependencyGraph = pipeline.dependencyGraph:clone()
+
+	local previous
+	for _, dependency in self._defaultDependencyGraph:getOrderedList() or {} do
+		if
+			dependency == Pipeline.Startup
+			or dependency == self._defaultPhase
+				and #(self._phaseToSystems[dependency] or {}) == 0
+		then
+			continue
+		end
+
+		dependencyGraph:insertBefore(dependency, phase)
+		if previous then
+			dependencyGraph:insertAfter(dependency, previous)
+		end
+		previous = dependency
+	end
+
+	self._pipelineGraphs[pipeline] = dependencyGraph
+	self._defaultDependencyGraph = dependencyGraph
+	self._defaultPipeline = pipeline
+	self._defaultPhase = phase
+end
+
 function Scheduler:_addBuiltins()
 	self._defaultPhase = Phase.new("Default")
 	self._defaultDependencyGraph = DependencyGraph.new()
@@ -1040,6 +1074,7 @@ function Scheduler.new(...)
 	self._vargs = table.pack(...)
 
 	self._eventGroups = {}
+	self._pipelineGraphs = {}
 	self._eventDependencyGraphs = {}
 	self._connectedEvents = {}
 
