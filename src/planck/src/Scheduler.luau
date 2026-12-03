@@ -584,6 +584,8 @@ function Scheduler:addSystem(system, phase)
 		phase = phase,
 		name = name,
 		logs = {},
+		-- the function is in the schedule more than once
+		repeated = self._systemInfo[systemFn] ~= nil,
 	}
 
 	if not phase then
@@ -699,14 +701,20 @@ function Scheduler:removeSystem(system)
 		"Attempt to remove a non-exist system in Scheduler:removeSystem(_)"
 	)
 
-	-- a copy, the phase can be running
-	local systems = table.clone(self._phaseToSystems[systemInfo.phase])
-
-	local index = table.find(systems, systemFn)
-	assert(index, "Unable to find system within phase")
-
-	table.remove(systems, index)
-	self._phaseToSystems[systemInfo.phase] = systems
+	-- copies, the phases can be running
+	for _, phase in
+		if systemInfo.repeated
+			then utils.getKeys(self._phaseToSystems)
+			else { systemInfo.phase }
+	do
+		local systems = table.clone(self._phaseToSystems[phase])
+		local index = table.find(systems, systemFn)
+		while index do
+			table.remove(systems, index)
+			self._phaseToSystems[phase] = systems
+			index = table.find(systems, systemFn, index)
+		end
+	end
 	self._systemInfo[systemFn] = nil
 
 	local runConditions = self._runIfConditions[systemFn]
@@ -753,6 +761,9 @@ function Scheduler:replaceSystem(old, new)
 
 	local copy = table.clone(oldSystemInfo)
 
+	if newSystemFn ~= oldSystemFn and self._systemInfo[newSystemFn] then
+		oldSystemInfo.repeated = true
+	end
 	oldSystemInfo.system = newSystemFn
 	oldSystemInfo.name = if type(new) == "table" and new.name
 		then new.name

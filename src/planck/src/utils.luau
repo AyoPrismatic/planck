@@ -47,6 +47,14 @@ local function isPipeline(pipeline: any): Pipeline?
 	end
 end
 
+local function getKeys<K>(t: { [K]: any }): { K }
+	local keys = {}
+	for key in t do
+		table.insert(keys, key)
+	end
+	return keys
+end
+
 local function getEventIdentifier(instance, event)
 	return `{instance}{event and `@{event}` or ""}`
 end
@@ -179,6 +187,7 @@ return {
 	getSystemName = getSystemName,
 	isPhase = isPhase,
 	isPipeline = isPipeline,
+	getKeys = getKeys,
 	getEventIdentifier = getEventIdentifier,
 	isValidEvent = isValidEvent,
 	getConnectFunction = getConnectFunction :: GetConnectFn<...any>,

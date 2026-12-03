@@ -833,7 +833,7 @@ end)
 
 -- From the GPT 6.2 Sol review ----------------------------------------------------------------------
 
-known("planck/bug/removed-from-every-slot", "an old slot comes back", function()
+test("planck/bug/removed-from-every-slot", function()
 	local scheduler, log, system = logged()
 	local a, b = Phase.new("a"), Phase.new("b")
 	local twice = system("x")
