@@ -53,11 +53,40 @@ type CollectEvents<U...> = () -> () -> (number, U...)
 
 local conditionToCleanupFn = {}
 
-local function cleanupCondition(condition: Condition)
+-- how many systems, phases and pipelines of all schedulers use a condition
+local users: { [Condition]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- what an isNot() condition wraps
+local inverted: { [Condition]: Condition } =
+	setmetatable({}, { __mode = "k" }) :: any
+
+local function useCondition(condition: Condition)
+	local count = users[condition] or 0
+	users[condition] = count + 1
+
+	local inner = inverted[condition]
+	if inner and count == 0 then
+		useCondition(inner)
+	end
+end
+
+--- Cleans the condition up if this was its last user
+local function releaseCondition(condition: Condition)
+	local count = (users[condition] or 1) - 1
+	if count > 0 then
+		users[condition] = count
+		return
+	end
+	users[condition] = nil
+
+	local inner = inverted[condition]
+	if inner then
+		releaseCondition(inner)
+	end
+
 	local cleanup = conditionToCleanupFn[condition]
 	if cleanup then
-		cleanup()
 		conditionToCleanupFn[condition] = nil
+		cleanup()
 	end
 end
 
@@ -119,11 +148,11 @@ local function onEvent<U...>(
 	local hasNewEvent: Condition
 
 	local function disconnect()
+		conditionToCleanupFn[hasNewEvent] = nil
 		if not connection then
 			return
 		end
 
-		conditionToCleanupFn[hasNewEvent] = nil
 		utils.disconnectEvent(connection)
 		connection = nil
 	end
@@ -183,9 +212,12 @@ end
 
 -- selene: allow(unused_variable)
 local function isNot(condition: Condition, ...: any): Condition
-	return function()
+	local function inverse()
 		return not condition()
 	end
+
+	inverted[inverse] = condition
+	return inverse
 end
 
 return {
@@ -194,5 +226,6 @@ return {
 	onEvent = onEvent :: OnEventFn,
 	isNot = isNot,
 
-	cleanupCondition = cleanupCondition,
+	useCondition = useCondition,
+	releaseCondition = releaseCondition,
 }

@@ -877,7 +877,7 @@ known("planck/bug/chained-changes-of-a-running-phase", "the second addition wait
 	eq(take(log), "A B C D")
 end)
 
-known("planck/bug/condition-of-two-schedulers", "disconnected by the first", function()
+test("planck/bug/condition-of-two-schedulers", function()
 	local one, log, system = logged()
 	local two = Scheduler.new()
 	local bindable = H.instance("BindableEvent", "Shared")
@@ -896,7 +896,7 @@ known("planck/bug/condition-of-two-schedulers", "disconnected by the first", fun
 	eq(#bindable.Event.list, 0)
 end)
 
-known("planck/bug/is-not-cleans-up", "stays connected", function()
+test("planck/bug/is-not-cleans-up", function()
 	local scheduler, _, system = logged()
 	local bindable = H.instance("BindableEvent", "Not")
 	local a = system("a")
@@ -1001,7 +1001,7 @@ known("planck/bug/connect-can-fail-once", "no graph afterwards", function()
 	eq(take(log), "a")
 end)
 
-known("planck/bug/cleanup-goes-on-after-an-error", "stops", function()
+test("planck/bug/cleanup-goes-on-after-an-error", function()
 	local scheduler = logged()
 	local cleaned = false
 	scheduler:insert(Phase.new("a"), function()

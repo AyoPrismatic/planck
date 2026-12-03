@@ -685,18 +685,6 @@ function Scheduler:editSystem(system, newPhase)
 	return self
 end
 
-function Scheduler:_removeCondition(dependent, condition)
-	self._runIfConditions[dependent] = nil
-
-	for _, _conditions in self._runIfConditions do
-		if table.find(_conditions, condition) then
-			return
-		end
-	end
-
-	conditions.cleanupCondition(condition)
-end
-
 --- @method removeSystem
 --- @within Scheduler
 --- @param system System
@@ -720,12 +708,13 @@ function Scheduler:removeSystem(system)
 	self._phaseToSystems[systemInfo.phase] = systems
 	self._systemInfo[systemFn] = nil
 
-	if self._runIfConditions[systemFn] then
-		for _, condition in self._runIfConditions[systemFn] do
-			self:_removeCondition(systemFn, condition)
-		end
-
+	local runConditions = self._runIfConditions[systemFn]
+	if runConditions then
 		self._runIfConditions[systemFn] = nil
+
+		for _, condition in runConditions do
+			conditions.releaseCondition(condition)
+		end
 	end
 
 	hooks.systemRemove(self, systemInfo)
@@ -778,6 +767,7 @@ function Scheduler:replaceSystem(old, new)
 		self._runIfConditions[oldSystemFn] = nil
 		for _, condition in runConditions do
 			self:addRunCondition(newSystemFn, condition)
+			conditions.releaseCondition(condition)
 		end
 	end
 
@@ -825,6 +815,7 @@ function Scheduler:addRunCondition(dependent, fn)
 
 	if not table.find(self._runIfConditions[dependent], fn) then
 		table.insert(self._runIfConditions[dependent], fn)
+		conditions.useCondition(fn)
 	end
 
 	return self
@@ -937,13 +928,25 @@ end
 --- them with caution.
 --- :::
 function Scheduler:cleanup()
+	if self._cleaned then
+		return
+	end
+	self._cleaned = true
+
+	local function attempt(fn, ...)
+		local success, err = pcall(fn, ...)
+		if not success then
+			warn("Planck: Error occurred during cleanup:", err)
+		end
+	end
+
 	for _, connection in self._connectedEvents do
-		utils.disconnectEvent(connection)
+		attempt(utils.disconnectEvent, connection)
 	end
 
 	for _, plugin in self._plugins do
 		if plugin.cleanup then
-			plugin:cleanup()
+			attempt(plugin.cleanup, plugin)
 		end
 	end
 
@@ -954,7 +957,7 @@ function Scheduler:cleanup()
 
 	for _, _conditions in self._runIfConditions do
 		for _, condition in _conditions do
-			conditions.cleanupCondition(condition)
+			attempt(conditions.releaseCondition, condition)
 		end
 	end
 end
