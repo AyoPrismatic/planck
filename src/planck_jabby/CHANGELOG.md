@@ -1,5 +1,9 @@
 # Changelog
 
+## ayoprismatic/planck-jabby 1.0.1 (unpublished)
+
+- Cached calls for regular systems skip startup pause checks. The public API is unchanged.
+
 ## ayoprismatic/planck-jabby 1.0.0
 
 Fork of `yetanotherclown/planck-jabby@0.2.0` (07291a4) on `ayoprismatic/jabby`. Same public API. Every fix has a test
