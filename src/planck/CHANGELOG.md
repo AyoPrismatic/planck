@@ -1,5 +1,11 @@
 # Changelog
 
+## ayoprismatic/planck 1.0.1
+
+- Faster dependency graph construction and uncached sorting.
+- System dispatch checks for a closed runner only after a failed resume.
+- No public API changes.
+
 ## ayoprismatic/planck 1.0.0
 
 Fork of `yetanotherclown/planck@0.2.0` (07291a4). Same public API. Every fix has a test in `test/spec.luau` of the

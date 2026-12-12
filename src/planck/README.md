@@ -3,7 +3,7 @@
 > It is not affiliated with or endorsed by the upstream author. For the original package, use `yetanotherclown/planck` on Wally.
 >
 > ```toml
-> Planck = "ayoprismatic/planck@^1.0.0"
+> Planck = "ayoprismatic/planck@^1.0.1"
 > ```
 >
 > Every change is listed in [CHANGELOG.md](CHANGELOG.md).
