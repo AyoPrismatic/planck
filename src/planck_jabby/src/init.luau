@@ -1,5 +1,5 @@
 local Jabby = require(script.Parent.Jabby)
- 
+
 type SystemInfo = {
 	name: string,
 	phase: any,
@@ -122,35 +122,46 @@ function Plugin:build(scheduler: any)
 	local systemData = jabbyScheduler.system_data
 
 	scheduler:_addHook(scheduler.Hooks.SystemCall, function(args: HookArgs)
-		local id = systemToId[args.system.system]
+		local system = args.system
+		local id = systemToId[system.system]
 		local nextFn = args.nextFn
-		local phase = args.system.phase
+		local phase = system.phase
 
 		local last = runs[id]
 		if last and last.nextFn == nextFn and last.phase == phase then
 			return last.run
 		end
 
-		local isStartup = startupPhases[phase]
-
-		local function run()
-			if not systemData[id] then
-				-- the system was removed while another hook waited
-				nextFn()
-				return
+		local run
+		if not startupPhases[phase] then
+			-- Regular systems never need startup pause bookkeeping.
+			function run()
+				if systemData[id] then
+					jabbyScheduler:run(id, nextFn)
+				else
+					nextFn() -- the system was removed while another hook waited
+				end
 			end
+		else
+			function run()
+				if not systemData[id] then
+					-- the system was removed while another hook waited
+					nextFn()
+					return
+				end
 
-			if isStartup and finished[id] then
-				finished[id] = nil
-				jabbyScheduler:set_system_data(id, { paused = false })
-			end
+				if finished[id] then
+					finished[id] = nil
+					jabbyScheduler:set_system_data(id, { paused = false })
+				end
 
-			jabbyScheduler:run(id, nextFn)
+				jabbyScheduler:run(id, nextFn)
 
-			local data = isStartup and systemData[id]
-			if data and not data.paused then
-				finished[id] = true
-				jabbyScheduler:set_system_data(id, { paused = true })
+				local data = systemData[id]
+				if data and not data.paused then
+					finished[id] = true
+					jabbyScheduler:set_system_data(id, { paused = true })
+				end
 			end
 		end
 
