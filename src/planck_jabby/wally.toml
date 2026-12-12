@@ -8,6 +8,7 @@ registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 homepage = "https://yetanotherclown.github.io/planck"
 repository = "https://github.com/AyoPrismatic/planck"
+exclude = ["test", "test/*"]
 
 
 [dev-dependencies]
