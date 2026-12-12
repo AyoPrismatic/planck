@@ -42,13 +42,10 @@ function AdjacencyMatrix:extend()
 	self.length = (self.length :: number) + 1
 	self.width = (self.length :: number) + 1
 
-	self.matrix[self.length] = {}
-	for j = 1, self.width do
-		self.matrix[self.length][j] = 0
-	end
-
-	for i = 1, self.length do
-		self.matrix[i][self.width] = 0
+	local matrix, width = self.matrix, self.width
+	matrix[self.length] = table.create(width, 0)
+	for i = 1, self.length - 1 do
+		matrix[i][width] = 0
 	end
 end
 
@@ -57,15 +54,17 @@ function AdjacencyMatrix:setEdge(i, j, val)
 end
 
 function AdjacencyMatrix:toAdjacencyList()
-	local list = {}
+	local list = table.create(self.length)
 
 	for i = 1, self.length do
-		list[i] = {}
+		local row = self.matrix[i]
+		local neighbors = {}
 		for j = 1, self.width do
-			if self.matrix[i][j] ~= 0 then
-				table.insert(list[i], j)
+			if row[j] ~= 0 then
+				table.insert(neighbors, j)
 			end
 		end
+		list[i] = neighbors
 	end
 
 	return list

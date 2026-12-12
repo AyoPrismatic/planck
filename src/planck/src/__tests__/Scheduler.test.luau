@@ -15,6 +15,18 @@ local expect = JestGlobals.expect
 local test = JestGlobals.test
 
 describe("scheduler", function()
+	test("graph growth preserves tie order and detects cycles", function()
+		local graph = require(root.DependencyGraph).new()
+		graph:insert("a"):insert("b")
+		graph:insertAfter("c", "a")
+		expect(graph:getOrderedList()).toEqual({ "a", "b", "c" })
+
+		graph:insertBefore("d", "b")
+		expect(graph:getOrderedList()).toEqual({ "a", "d", "c", "b" })
+		graph:insertBefore("b", "a")
+		expect(graph:getOrderedList()).toBe(nil)
+	end)
+
 	describe("insert", function()
 		test("phase", function()
 			local myPhase = Phase.new("myPhase")
