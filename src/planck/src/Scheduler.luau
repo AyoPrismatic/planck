@@ -159,17 +159,31 @@ local function createRunner(scheduler)
 	return runner
 end
 
+--- What resuming a dead thread returns, in the words of this VM
+local DEAD_MESSAGE = (function()
+	local dead = coroutine.create(function() end)
+	coroutine.resume(dead)
+	return select(2, coroutine.resume(dead))
+end)()
+
 local function callSystem(scheduler, systemInfo)
-	local runner = scheduler._idleRunner
-	-- a system can keep the thread and close it later
-	if not runner or coroutine.status(runner) == "dead" then
-		runner = createRunner(scheduler)
-	end
+	local runner = scheduler._idleRunner or createRunner(scheduler)
 	-- a system which runs the scheduler needs another one
 	scheduler._idleRunner = nil
 
 	local resumed, done, success, err =
 		coroutine.resume(runner, systemInfo.system)
+
+	-- a system can keep the thread and close it later; checked here, not before each call
+	if
+		not resumed
+		and done == DEAD_MESSAGE
+		and coroutine.status(runner) == "dead"
+	then
+		runner = createRunner(scheduler)
+		resumed, done, success, err =
+			coroutine.resume(runner, systemInfo.system)
+	end
 
 	if done == DONE then
 		scheduler._idleRunner = runner

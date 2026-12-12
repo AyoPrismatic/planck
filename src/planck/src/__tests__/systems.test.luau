@@ -192,6 +192,20 @@ describe("systems", function()
 
 	-- assert outside the systems: Planck catches what a system throws
 	describe("dispatch", function()
+		test("a dead coroutine error from a system never retries it", function()
+			local dead = coroutine.create(function() end)
+			coroutine.resume(dead)
+			local _, message = coroutine.resume(dead)
+			local calls = 0
+			local function fail()
+				calls += 1
+				error(message, 0)
+			end
+
+			Scheduler.new():addSystem(fail):run(fail)
+			expect(calls).toBe(1)
+		end)
+
 		test("runner is kept after an error, replaced after a yield", function()
 			local threads = {}
 			local function record()
