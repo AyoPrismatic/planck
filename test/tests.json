@@ -1,8 +1,9 @@
 {
-	"passed": 93,
+	"passed": 98,
 	"failed": 0,
 	"known_failures": 0,
 	"tests": [
+		{"id": "jest/scheduler/graph growth preserves tie order and detects cycles", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase", "status": "pass"},
 		{"id": "jest/scheduler/insert/phase with event", "status": "pass"},
 		{"id": "jest/scheduler/insert/pipeline", "status": "pass"},
@@ -28,6 +29,10 @@
 		{"id": "jest/systems/run condition", "status": "pass"},
 		{"id": "jest/systems/multiple run conditions", "status": "pass"},
 		{"id": "jest/systems/yield", "status": "pass"},
+		{"id": "jest/systems/dispatch/runner is kept after an error, replaced after a yield", "status": "pass"},
+		{"id": "jest/systems/dispatch/a nested run catches only its own error", "status": "pass"},
+		{"id": "jest/systems/dispatch/nil and missing arguments keep their count and places", "status": "pass"},
+		{"id": "jest/systems/dispatch/a late PhaseBegan hook sees an empty phase that ran", "status": "pass"},
 		{"id": "planck/surface", "status": "pass"},
 		{"id": "planck/order", "status": "pass"},
 		{"id": "planck/events", "status": "pass"},
