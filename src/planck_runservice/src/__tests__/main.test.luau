@@ -1,3 +1,6 @@
+--!strict
+--!optimize 2
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Planck = require(ReplicatedStorage.Packages.Planck)

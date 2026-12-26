@@ -1,125 +1,99 @@
+--!strict
+--!optimize 2
+
 local RunService = game:GetService("RunService")
 
 local Planck = require(script.Parent.Planck)
 
 local Phase = Planck.Phase
-type Phase = Planck.Phase
-
 local Pipeline = Planck.Pipeline
-type Pipeline = Planck.Pipeline
 
-type System<U...> = Planck.System<U...>
-type Scheduler<U...> = Planck.Scheduler<U...>
+local Phases = {
+	PreRender = Phase.new("PreRender"),
+	PreAnimation = Phase.new("PreAnimation"),
+	PreSimulation = Phase.new("PreSimulation"),
+	PostSimulation = Phase.new("PostSimulation"),
 
-type SystemInfo<U...> = {
-	name: string,
-	phase: Phase,
-	system: System<U...>,
+	First = Phase.new("First"),
+	PreUpdate = Phase.new("PreUpdate"),
+	Update = Phase.new("Update"),
+	PostUpdate = Phase.new("PostUpdate"),
+	Last = Phase.new("Last"),
 }
- 
-type HookArgs<U...> = {
-	scheduler: Scheduler<U...>,
-	system: SystemInfo<U...>,
-	nextFn: System<U...>,
+export type Phases = typeof(Phases)
+
+local Pipelines = {
+	Heartbeat = Pipeline.new("HeartbeatPipeline")
+		:insert(Phases.First)
+		:insert(Phases.PreUpdate)
+		:insert(Phases.Update)
+		:insert(Phases.PostUpdate)
+		:insert(Phases.Last),
+	PreRender = Pipeline.new("PreRenderPipeline"):insert(Phases.PreRender),
+	PreAnimation = Pipeline.new("PreAnimationPipeline")
+		:insert(Phases.PreAnimation),
+	PreSimulation = Pipeline.new("PreSimulationPipeline")
+		:insert(Phases.PreSimulation),
+	PostSimulation = Pipeline.new("PostSimulationPipeline")
+		:insert(Phases.PostSimulation),
 }
-
-type SystemsAddRemove<U...> = {
-	scheduler: Scheduler<U...>,
-	system: SystemInfo<U...>,
-}
-
-type SystemsReplace<U...> = {
-	scheduler: Scheduler<U...>,
-	new: SystemInfo<U...>,
-	old: SystemInfo<U...>,
-}
-
-export type Phases = {
-	PreRender: Phase,
-	PreAnimation: Phase,
-	PreSimulation: Phase,
-	PostSimulation: Phase,
-
-	First: Phase,
-	PreUpdate: Phase,
-	Update: Phase,
-	PostUpdate: Phase,
-	Last: Phase,
-}
-
-export type Pipelines = {
-	Heartbeat: Pipeline,
-	PreRender: Pipeline,
-	PreAnimation: Pipeline,
-	PreSimulation: Pipeline,
-	PostSimulation: Pipeline,
-}
-
-local Phases = {} :: Phases
-
-Phases.PreRender = Phase.new("PreRender")
-Phases.PreAnimation = Phase.new("PreAnimation")
-Phases.PreSimulation = Phase.new("PreSimulation")
-Phases.PostSimulation = Phase.new("PostSimulation")
-
-Phases.First = Phase.new("First")
-Phases.PreUpdate = Phase.new("PreUpdate")
-Phases.Update = Phase.new("Update")
-Phases.PostUpdate = Phase.new("PostUpdate")
-Phases.Last = Phase.new("Last")
-
-local Pipelines: Pipelines = {} :: Pipelines
-
-Pipelines.Heartbeat = Pipeline.new("HeartbeatPipeline")
-	:insert(Phases.First)
-	:insert(Phases.PreUpdate)
-	:insert(Phases.Update)
-	:insert(Phases.PostUpdate)
-	:insert(Phases.Last)
-
-Pipelines.PreRender = Pipeline.new("PreRenderPipeline"):insert(Phases.PreRender)
-
-Pipelines.PreAnimation = Pipeline.new("PreAnimationPipeline")
-	:insert(Phases.PreAnimation)
-
-Pipelines.PreSimulation = Pipeline.new("PreSimulationPipeline")
-	:insert(Phases.PreSimulation)
-
-Pipelines.PostSimulation = Pipeline.new("PostSimulationPipeline")
-	:insert(Phases.PostSimulation)
+export type Pipelines = typeof(Pipelines)
 
 -- the order of a frame, for scheduler:runAll()
-local EVENTS =
-	{ "PreRender", "PreAnimation", "PreSimulation", "PostSimulation", "Heartbeat" }
+local EVENTS: { keyof<Pipelines> } = {
+	"PreRender",
+	"PreAnimation",
+	"PreSimulation",
+	"PostSimulation",
+	"Heartbeat",
+}
+
+-- Only this overload of Scheduler:insert is needed. Avoid recursively
+-- expanding the scheduler's plugin and system types for each argument pack.
+type EventScheduler = {
+	read insert: (
+		self: any,
+		pipeline: Planck.Pipeline,
+		service: RunService,
+		event: string
+	) -> (),
+}
+
+-- The fork keeps default pipeline management private to the scheduler.
+type Defaults = {
+	_defaultPipeline: Planck.Pipeline?,
+	_setDefaultPipeline: (Defaults, Planck.Pipeline, Planck.Phase) -> (),
+}
 
 local Plugin = {}
 Plugin.__index = Plugin
 
-function Plugin:build<U...>(scheduler: Scheduler<U...>)
-	local _scheduler = scheduler :: any
-	if _scheduler._defaultPipeline == Pipelines.Heartbeat then
+function Plugin.build(_: unknown, scheduler: EventScheduler)
+	local defaults = scheduler :: EventScheduler & Defaults
+	if defaults._defaultPipeline == Pipelines.Heartbeat then
 		return -- added twice
 	end
 
 	for _, event in EVENTS do
-		scheduler:insert((Pipelines :: any)[event], RunService, event)
+		scheduler:insert(Pipelines[event], RunService, event)
 	end
 
-	_scheduler:_setDefaultPipeline(Pipelines.Heartbeat, Phases.Update)
+	defaults:_setDefaultPipeline(Pipelines.Heartbeat, Phases.Update)
 end
 
-function Plugin.new()
-	return setmetatable({}, Plugin)
-end
-
-type Plugin<U...> = {
-	build: (self: Plugin<U...>, scheduler: Scheduler<U...>) -> (),
-	cleanup: ((self: Plugin<U...>) -> ())?,
-	new: () -> Plugin<U...>,
+type Plugin = {
+	build: typeof(Plugin.build),
+	cleanup: ((self: Plugin) -> ())?,
+	new: () -> Plugin,
+	[string]: unknown,
 }
 
+function Plugin.new(): Plugin
+	return setmetatable({}, Plugin) :: Plugin
+end
+
 return {
-	Plugin = (Plugin :: any) :: Plugin<...any>,
+	Plugin = Plugin,
 	Phases = Phases,
 	Pipelines = Pipelines,
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Enable strict checking and optimization level 2 throughout the package.
+- Construct phases and pipelines directly, following upstream `ba4baf2`. Keep the fork's exported types, event order,
+  duplicate guard and per-scheduler Heartbeat setup.
+- Add an offline REngine test for server and client frame order, delta time, duplicate registration and cleanup.
+
 ## ayoprismatic/planck-runservice 1.0.0
 
 Fork of `yetanotherclown/planck-runservice@0.2.0` (07291a4) on `ayoprismatic/planck`. Same public API. Every fix has a
