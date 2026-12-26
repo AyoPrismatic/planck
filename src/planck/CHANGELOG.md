@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## ayoprismatic/planck 1.0.2
 
 - Enabled strict checking and optimization level 2 across the package and its tests.
 - Reused the sort output as a FIFO, removed redundant graph lookups, and marked
