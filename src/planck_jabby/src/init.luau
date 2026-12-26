@@ -1,26 +1,49 @@
+--!strict
+--!optimize 2
+
 local Jabby = require(script.Parent.Jabby)
+
+type SystemFn = (...never) -> ...unknown
+type Run = () -> ()
+type Phase = { read _name: string }
 
 type SystemInfo = {
 	name: string,
-	phase: any,
-	system: (...any) -> ...any,
+	phase: Phase,
+	system: SystemFn,
 }
 
 type HookArgs = {
-	scheduler: any,
 	system: SystemInfo,
-	nextFn: (...any) -> ...any,
+	nextFn: Run,
 }
 
 type SystemsAddRemove = {
-	scheduler: any,
 	system: SystemInfo,
 }
 
 type SystemsReplace = {
-	scheduler: any,
 	new: SystemInfo,
 	old: SystemInfo,
+}
+
+type Hook =
+	((SystemsAddRemove) -> ())
+	| ((SystemsReplace) -> ())
+	| ((HookArgs) -> Run)
+
+-- The caller supplies Planck, so the plugin has no direct Planck dependency.
+type SchedulerLike<S, P, U...> = {
+	read addPlugin: (S, P) -> S,
+	read new: (U...) -> S,
+}
+
+type SchedulerHooks = {
+	Hooks: { [string]: string },
+	_addHook: (SchedulerHooks, string, Hook) -> (),
+	_systemInfo: { [SystemFn]: SystemInfo },
+	_runsOnce: { [Phase]: boolean }?,
+	_editObservers: { (SystemInfo) -> () }?,
 }
 
 local Plugin = {}
@@ -28,7 +51,9 @@ Plugin.__index = Plugin
 
 local n = 0
 
-function Plugin:build(scheduler: any)
+function Plugin.build<S, P, U...>(_: unknown, target: SchedulerLike<S, P, U...>)
+	-- Planck keeps the hook and observer interfaces private.
+	local scheduler = target :: SchedulerLike<S, P, U...> & SchedulerHooks
 	n += 1
 
 	local identifier = n > 1 and ` #{n}` or ""
@@ -36,9 +61,9 @@ function Plugin:build(scheduler: any)
 
 	local jabbyScheduler = Jabby.scheduler.create()
 
-	local systemToId = {}
+	local systemToId: { [SystemFn]: number } = {}
 	-- what the SystemCall hook returned for a system, and for what
-	local runs: { [number]: { nextFn: any, phase: any, run: () -> () } } = {}
+	local runs: { [number]: { nextFn: Run, phase: Phase, run: Run } } = {}
 	-- startup systems that this plugin shows as paused because they ran
 	local finished: { [number]: true } = {}
 	-- the pipeline and phases that the scheduler runs once
@@ -50,13 +75,15 @@ function Plugin:build(scheduler: any)
 		finished[id] = nil
 	end
 
-	for systemFn, systemInfo in scheduler._systemInfo do
-		local id = jabbyScheduler:register_system({
+	local function register(systemFn: SystemFn, systemInfo: SystemInfo)
+		systemToId[systemFn] = jabbyScheduler:register_system({
 			name = systemInfo.name,
 			phase = tostring(systemInfo.phase),
 		})
+	end
 
-		systemToId[systemFn] = id
+	for systemFn, systemInfo in scheduler._systemInfo do
+		register(systemFn, systemInfo)
 	end
 
 	scheduler:_addHook(
@@ -67,12 +94,7 @@ function Plugin:build(scheduler: any)
 				forget(added)
 			end
 
-			local id = jabbyScheduler:register_system({
-				name = info.system.name,
-				phase = tostring(info.system.phase),
-			})
-
-			systemToId[info.system.system] = id
+			register(info.system.system, info.system)
 		end
 	)
 
@@ -108,14 +130,14 @@ function Plugin:build(scheduler: any)
 	if scheduler._editObservers then
 		table.insert(scheduler._editObservers, function(system: SystemInfo)
 			local id = systemToId[system.system]
+			local resume = finished[id] and not startupPhases[system.phase]
+			if resume then
+				finished[id] = nil
+			end
 			jabbyScheduler:set_system_data(id, {
 				phase = tostring(system.phase),
+				paused = if resume then false else nil,
 			})
-
-			if finished[id] and not startupPhases[system.phase] then
-				finished[id] = nil
-				jabbyScheduler:set_system_data(id, { paused = false })
-			end
 		end)
 	end
 
@@ -130,9 +152,12 @@ function Plugin:build(scheduler: any)
 		local last = runs[id]
 		if last and last.nextFn == nextFn and last.phase == phase then
 			return last.run
+		elseif not id then
+			-- An earlier hook removed the system before we got the call.
+			return nextFn
 		end
 
-		local run
+		local run: Run
 		if not startupPhases[phase] then
 			-- Regular systems never need startup pause bookkeeping.
 			function run()
@@ -158,19 +183,31 @@ function Plugin:build(scheduler: any)
 				jabbyScheduler:run(id, nextFn)
 
 				local data = systemData[id]
-				if data and not data.paused then
+				-- The system can move to a regular phase during its own call.
+				if data and not data.paused and startupPhases[system.phase] then
 					finished[id] = true
 					jabbyScheduler:set_system_data(id, { paused = true })
 				end
 			end
 		end
 
-		runs[id] = { nextFn = nextFn, phase = phase, run = run }
+		-- A hook can supply a fresh callback every frame. Reuse only the
+		-- cache entry so a delayed wrapper still calls its original nextFn.
+		if last then
+			last.nextFn, last.phase, last.run = nextFn, phase, run
+		else
+			runs[id] = { nextFn = nextFn, phase = phase, run = run }
+		end
 		return run
 	end)
 
+	-- Jabby 1.0.0's applet declares a single frame per id, but its factory
+	-- and implementation both use a list. Match the actual factory here.
+	type SchedulerApplet = {
+		add_to_public: (string, { scheduler: typeof(jabbyScheduler) }) -> (),
+	}
 	Jabby.register({
-		applet = Jabby.applets.scheduler,
+		applet = Jabby.applets.scheduler :: SchedulerApplet,
 		name = name,
 		configuration = {
 			scheduler = jabbyScheduler,
@@ -178,23 +215,12 @@ function Plugin:build(scheduler: any)
 	})
 end
 
-function Plugin.new()
+function Plugin.new(): Plugin
 	return setmetatable({}, Plugin)
 end
 
-type SchedulerLike<U...> = {
-	addPlugin: (
-		self: SchedulerLike<U...>,
-		plugin: Plugin<U...>
-	) -> SchedulerLike<U...>,
-	new: (U...) -> SchedulerLike<U...>,
-	[any]: any,
-}
+type Plugin = setmetatable<{
+	cleanup: ((self: Plugin) -> ())?,
+}, typeof(Plugin)>
 
-type Plugin<U...> = {
-	build: (self: Plugin<U...>, scheduler: SchedulerLike<U...>) -> (),
-	cleanup: ((self: Plugin<U...>) -> ())?,
-	new: () -> Plugin<U...>,
-}
-
-return (Plugin :: any) :: Plugin<...any>
+return Plugin

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Keep a startup system runnable if it moves itself to a regular phase.
+- Finish an in-flight call when an earlier hook removes the system before Jabby sees it.
+- Reuse the cache entry when a wrapper changes and combine phase and resume updates.
+- Enable strict checking and optimization level 2 in the plugin and its standalone tests.
+
 ## ayoprismatic/planck-jabby 1.0.1 (unpublished)
 
 - Cached calls for regular systems skip startup pause checks. The public API is unchanged.
