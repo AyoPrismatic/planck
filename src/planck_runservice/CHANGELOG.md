@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## ayoprismatic/planck-runservice 1.0.2
 
 - Enable strict checking and optimization level 2 throughout the package.
 - Construct phases and pipelines directly, following upstream `ba4baf2`. Keep the fork's exported types, event order,
