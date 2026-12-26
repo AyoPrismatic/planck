@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Enabled strict checking and optimization level 2 across the package and its tests.
+- Reused the sort output as a FIFO, removed redundant graph lookups, and marked
+  the numeric adjacency scan for native compilation. Cached order and tie order are unchanged.
+- Avoided shifting the phase list during system replacement, building unused hook
+  contexts, formatting cycle errors on successful runs, and clearing drained event queues.
+- Backported argument forwarding in `isNot`, boxed Roblox-TS `onEvent` conditions,
+  a clearer error for unregistered systems, and event listener and phase types
+  from YetAnotherClown/planck (3fbc1fb, a8c14b8, 83c066c, 50df03f, 7fb81ed, 16bd3ab).
+- Added regression cases for these scheduler and condition changes. The Matter hook
+  tests adapt the sibling plugin's 0.3 hook registration on test schedulers only.
+
 ## ayoprismatic/planck 1.0.1
 
 - Faster dependency graph construction and uncached sorting.

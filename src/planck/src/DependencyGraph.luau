@@ -1,19 +1,16 @@
-local AdjacencyMatrix = {}
-AdjacencyMatrix.__index = AdjacencyMatrix
+--!strict
+--!optimize 2
 
-export type AdjacencyMatrix = {
+type MatrixData = {
 	matrix: { { number } },
 	length: number,
 	width: number,
-
-	extend: (self: AdjacencyMatrix) -> (),
-	setEdge: (self: AdjacencyMatrix, i: number, j: number, v: number) -> (),
-	toAdjacencyList: (self: AdjacencyMatrix) -> { { number } },
-	topologicalSort: (self: AdjacencyMatrix) -> { number }?,
-	new: () -> AdjacencyMatrix,
 }
 
-function AdjacencyMatrix:__tostring()
+local AdjacencyMatrix = {}
+AdjacencyMatrix.__index = AdjacencyMatrix
+
+function AdjacencyMatrix.__tostring(self: AdjacencyMatrix)
 	local s = "\n"
 
 	for i = 1, self.length do
@@ -38,9 +35,9 @@ function AdjacencyMatrix:__tostring()
 	return s
 end
 
-function AdjacencyMatrix:extend()
-	self.length = (self.length :: number) + 1
-	self.width = (self.length :: number) + 1
+function AdjacencyMatrix.extend(self: MatrixData)
+	self.length = self.length + 1
+	self.width = self.length + 1
 
 	local matrix, width = self.matrix, self.width
 	matrix[self.length] = table.create(width, 0)
@@ -49,16 +46,23 @@ function AdjacencyMatrix:extend()
 	end
 end
 
-function AdjacencyMatrix:setEdge(i, j, val)
+function AdjacencyMatrix.setEdge(
+	self: AdjacencyMatrix,
+	i: number,
+	j: number,
+	val: number
+)
 	self.matrix[i][j] = val
 end
 
-function AdjacencyMatrix:toAdjacencyList()
-	local list = table.create(self.length)
+-- Keep the matrix fields explicit for native code generation in the dense scan.
+@native
+function AdjacencyMatrix.toAdjacencyList(self: MatrixData): { { number } }
+	local list = table.create(self.length) :: { { number } }
 
 	for i = 1, self.length do
 		local row = self.matrix[i]
-		local neighbors = {}
+		local neighbors: { number } = {}
 		for j = 1, self.width do
 			if row[j] ~= 0 then
 				table.insert(neighbors, j)
@@ -70,10 +74,11 @@ function AdjacencyMatrix:toAdjacencyList()
 	return list
 end
 
-function AdjacencyMatrix:topologicalSort(): { number }?
+function AdjacencyMatrix.topologicalSort(self: AdjacencyMatrix): { number }?
 	local adjacencyList = self:toAdjacencyList()
 
-	local result = {}
+	-- Reuse the output as a FIFO so wide graphs never shift queued nodes.
+	local result = table.create(self.length) :: { number }
 	local inDegrees = table.create(self.length, 0)
 
 	for i = 1, self.length do
@@ -82,21 +87,21 @@ function AdjacencyMatrix:topologicalSort(): { number }?
 		end
 	end
 
-	local queue = {}
 	for i = 1, self.length do
 		if inDegrees[i] == 0 then
-			table.insert(queue, i)
+			table.insert(result, i)
 		end
 	end
 
-	while #queue ~= 0 do
-		local i = table.remove(queue, 1) :: number
-		table.insert(result, i)
+	local head = 1
+	while head <= #result do
+		local i = result[head]
+		head += 1
 
 		for _, j in adjacencyList[i] do
 			inDegrees[j] -= 1
 			if inDegrees[j] == 0 then
-				table.insert(queue, j)
+				table.insert(result, j)
 			end
 		end
 	end
@@ -113,47 +118,27 @@ function AdjacencyMatrix.new(): AdjacencyMatrix
 		matrix = {},
 		length = 0,
 		width = 0,
-	}, AdjacencyMatrix) :: any
+	}, AdjacencyMatrix)
 end
 
-export type DependencyGraph<T> = {
-	nodes: { T },
-	matrix: AdjacencyMatrix,
-	length: number,
-	width: number,
-
-	getOrderedList: (self: DependencyGraph<T>) -> { T }?,
-	insert: (self: DependencyGraph<T>, node: T) -> DependencyGraph<T>,
-	insertAfter: (
-		self: DependencyGraph<T>,
-		node: T,
-		afterNode: T
-	) -> DependencyGraph<T>,
-	insertBefore: (
-		self: DependencyGraph<T>,
-		node: T,
-		beforeNode: T
-	) -> DependencyGraph<T>,
-	new: () -> DependencyGraph<T>,
-}
+export type AdjacencyMatrix = setmetatable<MatrixData, typeof(AdjacencyMatrix)>
 
 local DependencyGraph = {}
 DependencyGraph.__index = DependencyGraph
 
-function DependencyGraph:getOrderedList(): { any }?
+function DependencyGraph.getOrderedList<T>(self: DependencyGraph<T>): { T }?
 	if self.orderedList then
 		return self.orderedList
 	end
-
-	local orderedList = {}
 
 	local topologicalSort = self.matrix:topologicalSort()
 	if not topologicalSort then
 		return nil
 	end
 
-	for _, i in topologicalSort do
-		table.insert(orderedList, self.nodes[i])
+	local orderedList = table.create(#topologicalSort) :: { T }
+	for position, i in topologicalSort do
+		orderedList[position] = self.nodes[i]
 	end
 
 	self.orderedList = orderedList
@@ -161,46 +146,57 @@ function DependencyGraph:getOrderedList(): { any }?
 end
 
 --- The index of a node that gets a new edge, it is added if it's new.
-function DependencyGraph:_getIndex(node): number
+function DependencyGraph._getIndex<T>(self: DependencyGraph<T>, node: T): number
 	self.orderedList = nil
 
 	local i = table.find(self.nodes, node)
-	if not i then
-		table.insert(self.nodes, node)
-		self.matrix:extend()
-		i = #self.nodes
+	if i then
+		return i
 	end
 
-	return i
+	table.insert(self.nodes, node)
+	self.matrix:extend()
+	return #self.nodes
 end
 
-function DependencyGraph:insertBefore(node, beforeNode)
-	if not table.find(self.nodes, beforeNode) then
+function DependencyGraph.insertBefore<T>(
+	self: DependencyGraph<T>,
+	node: T,
+	beforeNode: T
+): DependencyGraph<T>
+	local i = table.find(self.nodes, beforeNode)
+	if not i then
 		error("Node not found in DependencyGraph:insertBefore(_, unknown)")
 	end
 
 	local j = self:_getIndex(node)
-	local i = table.find(self.nodes, beforeNode)
 
 	self.matrix:setEdge(j, i, 1)
 
 	return self
 end
 
-function DependencyGraph:insertAfter(node, afterNode)
-	if not table.find(self.nodes, afterNode) then
+function DependencyGraph.insertAfter<T>(
+	self: DependencyGraph<T>,
+	node: T,
+	afterNode: T
+): DependencyGraph<T>
+	local i = table.find(self.nodes, afterNode)
+	if not i then
 		error("Node not found in DependencyGraph:insertAfter(_, unknown)")
 	end
 
 	local j = self:_getIndex(node)
-	local i = table.find(self.nodes, afterNode)
 
 	self.matrix:setEdge(i, j, 1)
 
 	return self
 end
 
-function DependencyGraph:insert(node)
+function DependencyGraph.insert<T>(
+	self: DependencyGraph<T>,
+	node: T
+): DependencyGraph<T>
 	local i = #self.nodes
 	table.insert(self.nodes, node)
 	local j = #self.nodes
@@ -215,8 +211,8 @@ function DependencyGraph:insert(node)
 	return self
 end
 
-function DependencyGraph:clone()
-	local copy = DependencyGraph.new()
+function DependencyGraph.clone<T>(self: DependencyGraph<T>): DependencyGraph<T>
+	local copy: DependencyGraph<T> = DependencyGraph.new()
 	copy.nodes = table.clone(self.nodes)
 	for i, row in self.matrix.matrix do
 		copy.matrix.matrix[i] = table.clone(row)
@@ -233,7 +229,15 @@ function DependencyGraph.new<T>(): DependencyGraph<T>
 		matrix = AdjacencyMatrix.new(),
 		length = 0,
 		width = 0,
-	}, DependencyGraph) :: any
+	}, DependencyGraph)
 end
+
+export type DependencyGraph<T> = setmetatable<{
+	nodes: { T },
+	orderedList: { T }?,
+	matrix: AdjacencyMatrix,
+	length: number,
+	width: number,
+}, typeof(DependencyGraph)>
 
 return DependencyGraph

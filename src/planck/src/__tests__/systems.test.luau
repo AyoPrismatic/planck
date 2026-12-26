@@ -1,3 +1,6 @@
+--!strict
+--!optimize 2
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local root = script.Parent.Parent
@@ -93,7 +96,7 @@ describe("systems", function()
 
 		local myPhase = Phase.new("myPhase")
 
-		local system = {
+		local system: Scheduler.System = {
 			system = function(...)
 				expect({ ... }).toEqual({ 1, 2, 3 })
 			end,
@@ -170,14 +173,14 @@ describe("systems", function()
 		expect.assertions(1)
 
 		local system = function()
-			wait(5)
+			task.wait(5)
 		end
 
 		local myPhase = Phase.new("myPhase")
 		local myScheduler =
 			Scheduler.new(1, 2, 3):insert(myPhase):addSystem(system, myPhase)
 
-		local err;
+		local err
 
 		(myScheduler :: any):_addHook(
 			(myScheduler :: any).Hooks.SystemError,
@@ -270,9 +273,9 @@ describe("systems", function()
 		end)
 
 		test("nil and missing arguments keep their count and places", function()
-			for _, args in
-				{ { n = 0 }, table.pack(nil, nil), table.pack(nil, 2, nil) }
-			do
+			local cases: { { n: number, [number]: number? } } =
+				{ { n = 0 }, { n = 2 }, { n = 3, [2] = 2 } }
+			for _, args in cases do
 				local seen = {}
 				local myScheduler = Scheduler.new(table.unpack(args, 1, args.n))
 				local function inner(...)

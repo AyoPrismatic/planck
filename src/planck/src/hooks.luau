@@ -1,7 +1,21 @@
+--!strict
+--!optimize 2
+
 -- Super-duper experimental Plugin Hooks API
 
-local function systemAdd(scheduler, systemInfo)
+-- Plugins register different callback signatures under each hook name.
+export type Hook = (context: any) -> ...any
+type HookHost = {
+	read Hooks: { [string]: string },
+	read _hooks: { [string]: { Hook } },
+}
+
+local function systemAdd(scheduler: HookHost, systemInfo)
 	local hooks = scheduler._hooks[scheduler.Hooks.SystemAdd]
+	if #hooks == 0 then
+		return
+	end
+
 	local info = {
 		scheduler = scheduler,
 		system = systemInfo,
@@ -15,8 +29,12 @@ local function systemAdd(scheduler, systemInfo)
 	end
 end
 
-local function systemRemove(scheduler, systemInfo)
+local function systemRemove(scheduler: HookHost, systemInfo)
 	local hooks = scheduler._hooks[scheduler.Hooks.SystemRemove]
+	if #hooks == 0 then
+		return
+	end
+
 	local info = {
 		scheduler = scheduler,
 		system = systemInfo,
@@ -30,8 +48,12 @@ local function systemRemove(scheduler, systemInfo)
 	end
 end
 
-local function systemReplace(scheduler, oldSystemInfo, newSystemInfo)
+local function systemReplace(scheduler: HookHost, oldSystemInfo, newSystemInfo)
 	local hooks = scheduler._hooks[scheduler.Hooks.SystemReplace]
+	if #hooks == 0 then
+		return
+	end
+
 	local info = {
 		scheduler = scheduler,
 		new = newSystemInfo,
@@ -46,7 +68,12 @@ local function systemReplace(scheduler, oldSystemInfo, newSystemInfo)
 	end
 end
 
-local function systemCall(scheduler, hookName, systemInfo, nextFn)
+local function systemCall(
+	scheduler: HookHost,
+	hookName: string,
+	systemInfo,
+	nextFn: () -> ()
+)
 	local hooks = scheduler._hooks[scheduler.Hooks[hookName]]
 
 	if hooks then
@@ -69,7 +96,7 @@ local function systemCall(scheduler, hookName, systemInfo, nextFn)
 	nextFn()
 end
 
-local function systemError(scheduler, systemInfo, err)
+local function systemError(scheduler: HookHost, systemInfo, err)
 	local hooks = scheduler._hooks[scheduler.Hooks["SystemError"]]
 
 	if hooks then
@@ -86,13 +113,12 @@ local function systemError(scheduler, systemInfo, err)
 	end
 end
 
-type PhaseAdd = {
-	scheduler: any,
-	phase: any,
-}
-
-local function phaseAdd(scheduler, phase)
+local function phaseAdd(scheduler: HookHost, phase)
 	local hooks = scheduler._hooks[scheduler.Hooks.PhaseAdd]
+	if #hooks == 0 then
+		return
+	end
+
 	local info = {
 		scheduler = scheduler,
 		phase = phase,
@@ -106,7 +132,7 @@ local function phaseAdd(scheduler, phase)
 	end
 end
 
-local function phaseBegan(scheduler, phase)
+local function phaseBegan(scheduler: HookHost, phase)
 	local hooks = scheduler._hooks[scheduler.Hooks.PhaseBegan]
 	if #hooks == 0 then
 		return
@@ -125,7 +151,7 @@ local function phaseBegan(scheduler, phase)
 	end
 end
 
-local Hooks = {
+local Hooks: { [string]: string } = {
 	SystemAdd = "SystemAdd",
 	SystemRemove = "SystemRemove",
 	SystemReplace = "SystemReplace",

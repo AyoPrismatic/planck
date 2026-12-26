@@ -4,12 +4,16 @@ import { Phase } from "./Phase";
 import { Pipeline } from "./Pipeline";
 import { EventInstance, EventLike, ExtractEvents } from "./utils";
 
+type RunCondition<T extends unknown[]> =
+  | Condition<T>
+  | LuaTuple<[Condition<T>, ...unknown[]]>;
+
 export type SystemFn<T extends unknown[]> = (...args: T) => any;
 export interface SystemTable<T extends unknown[]> {
   system: SystemFn<T>;
   phase?: Phase;
   name?: string;
-  runConditions?: Condition<T>[];
+  runConditions?: RunCondition<T>[];
   [key: string]: any;
 }
 export type System<T extends unknown[]> = SystemTable<T> | SystemFn<T>;
@@ -151,17 +155,17 @@ export class Scheduler<T extends unknown[]> {
    * Adds a Run Condition which the Scheduler will check before
    * this System is ran.
    */
-  addRunCondition(system: System<T>, fn: Condition<T>, ...args: any): this;
+  addRunCondition(system: System<T>, fn: RunCondition<T>, ...args: any): this;
   /**
    * Adds a Run Condition which the Scheduler will check before
    * any Systems within this Phase are ran.
    */
-  addRunCondition(phase: Phase, fn: Condition<T>, ...args: any): this;
+  addRunCondition(phase: Phase, fn: RunCondition<T>, ...args: any): this;
   /**
    * Adds a Run Condition which the Scheduler will check before
    * any Systems within any Phases apart of this Pipeline are ran.
    */
-  addRunCondition(pipeline: Pipeline, fn: Condition<T>, ...args: any): this;
+  addRunCondition(pipeline: Pipeline, fn: RunCondition<T>, ...args: any): this;
 
   /** Runs all Systems tagged with the Phase in order. */
   run(system: Phase): this;

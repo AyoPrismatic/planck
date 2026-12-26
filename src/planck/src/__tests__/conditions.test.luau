@@ -1,3 +1,6 @@
+--!strict
+--!optimize 2
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local root = script.Parent.Parent
@@ -17,6 +20,57 @@ local expect = JestGlobals.expect
 local test = JestGlobals.test
 
 describe("conditions", function()
+	test(
+		"isNot forwards scheduler arguments, including trailing nils",
+		function()
+			local seen = 0
+			local calls = 0
+			local condition = isNot(function(...)
+				seen = select("#", ...)
+				return select(2, ...) ~= 42
+			end)
+			local function system()
+				calls += 1
+			end
+			Scheduler.new(nil, 42, nil)
+				:addSystem(system)
+				:addRunCondition(system, condition)
+				:runAll()
+			expect(seen).toBe(3)
+			expect(calls).toBe(1)
+		end
+	)
+
+	test(
+		"boxed onEvent conditions share one subscription and release on cleanup",
+		function()
+			local fire: ((...any) -> ...any)? = nil
+			local disconnected = 0
+			local function connect(callback: (...any) -> ...any)
+				fire = callback
+				return function()
+					disconnected += 1
+				end
+			end
+			local tuple: { unknown } = { onEvent(connect) }
+			local calls = 0
+			local function system()
+				calls += 1
+			end
+			local scheduler = Scheduler.new()
+				:addSystem({ system = system, runConditions = { tuple } })
+				:addRunCondition(system, tuple)
+			scheduler:runAll()
+			expect(calls).toBe(0)
+			local emit = assert(fire, "onEvent did not subscribe")
+			emit()
+			scheduler:runAll()
+			expect(calls).toBe(1)
+			scheduler:cleanup()
+			expect(disconnected).toBe(1)
+		end
+	)
+
 	test("isNot", function()
 		expect.assertions(1)
 		local function system()

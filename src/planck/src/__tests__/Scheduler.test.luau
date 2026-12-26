@@ -1,4 +1,6 @@
---!nonstrict
+--!strict
+--!optimize 2
+
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,6 +17,37 @@ local expect = JestGlobals.expect
 local test = JestGlobals.test
 
 describe("scheduler", function()
+	test("an unregistered system reports the missing registration", function()
+		local scheduler = Scheduler.new()
+		local ok, message = pcall(function()
+			scheduler:run(function() end)
+		end)
+		expect(ok).toBe(false)
+		expect(message).toEqual(
+			expect.stringContaining("non-registered system")
+		)
+	end)
+
+	test(
+		"a wide graph keeps FIFO order across clones and cache invalidation",
+		function()
+			local graph = require(root.DependencyGraph).new()
+			graph:insert(1)
+			for i = 2, 65 do
+				graph:insertBefore(i, 1)
+			end
+			local order = assert(graph:getOrderedList())
+			for i = 1, 64 do
+				expect(order[i]).toBe(i + 1)
+			end
+			expect(order[65]).toBe(1)
+			local copy = graph:clone()
+			copy:insertBefore(1, 2)
+			expect(copy:getOrderedList()).toBe(nil)
+			expect(graph:getOrderedList()).toBe(order)
+		end
+	)
+
 	test("graph growth preserves tie order and detects cycles", function()
 		local graph = require(root.DependencyGraph).new()
 		graph:insert("a"):insert("b")
@@ -33,9 +66,9 @@ describe("scheduler", function()
 			local myScheduler = Scheduler.new():insert(myPhase)
 
 			local orderedPhases =
-				myScheduler._defaultDependencyGraph:getOrderedList()
+				assert(myScheduler._defaultDependencyGraph:getOrderedList())
 			local mainIndex =
-				table.find(orderedPhases, myScheduler._defaultPhase)
+				assert(table.find(orderedPhases, myScheduler._defaultPhase))
 
 			expect(orderedPhases[mainIndex - 1]).toBe(myPhase)
 		end)
@@ -53,7 +86,7 @@ describe("scheduler", function()
 			expect(dependencyGraph).toBeTruthy()
 			expect(myScheduler._connectedEvents[identifier]).toBeTruthy()
 
-			local orderedList = dependencyGraph:getOrderedList()
+			local orderedList = assert(dependencyGraph:getOrderedList())
 			expect(orderedList[#orderedList]).toBe(myPhase)
 		end)
 
@@ -67,13 +100,15 @@ describe("scheduler", function()
 			local myScheduler = Scheduler.new():insert(myPipeline)
 
 			local orderedDependencies =
-				myScheduler._defaultDependencyGraph:getOrderedList()
-			local mainIndex =
+				assert(myScheduler._defaultDependencyGraph:getOrderedList())
+			local mainIndex = assert(
 				table.find(orderedDependencies, myScheduler._defaultPhase)
+			)
 
 			expect(orderedDependencies[mainIndex - 1]).toBe(myPipeline)
 
-			local orderedPhases = myPipeline.dependencyGraph:getOrderedList()
+			local orderedPhases =
+				assert(myPipeline.dependencyGraph:getOrderedList())
 			expect(orderedPhases[1]).toBe(myPhase)
 			expect(orderedPhases[2]).toBe(otherPhase)
 		end)
@@ -95,10 +130,11 @@ describe("scheduler", function()
 			expect(dependencyGraph).toBeTruthy()
 			expect(myScheduler._connectedEvents[identifier]).toBeTruthy()
 
-			local orderedList = dependencyGraph:getOrderedList()
+			local orderedList = assert(dependencyGraph:getOrderedList())
 			expect(orderedList[1]).toBe(myPipeline)
 
-			local orderedPhases = myPipeline.dependencyGraph:getOrderedList()
+			local orderedPhases =
+				assert(myPipeline.dependencyGraph:getOrderedList())
 			expect(orderedPhases[1]).toBe(myPhase)
 			expect(orderedPhases[2]).toBe(otherPhase)
 		end)
@@ -116,9 +152,9 @@ describe("scheduler", function()
 				:insertAfter(phaseThree, phaseOne)
 
 			local orderedPhases =
-				myScheduler._defaultDependencyGraph:getOrderedList()
+				assert(myScheduler._defaultDependencyGraph:getOrderedList())
 			local mainIndex =
-				table.find(orderedPhases, myScheduler._defaultPhase)
+				assert(table.find(orderedPhases, myScheduler._defaultPhase))
 
 			expect(orderedPhases[mainIndex - 3]).toBe(phaseOne)
 			expect(orderedPhases[mainIndex - 2]).toBe(phaseTwo)
@@ -141,9 +177,10 @@ describe("scheduler", function()
 				:insertAfter(pipelineThree, pipelineOne)
 
 			local orderedDependencies =
-				myScheduler._defaultDependencyGraph:getOrderedList()
-			local mainIndex =
+				assert(myScheduler._defaultDependencyGraph:getOrderedList())
+			local mainIndex = assert(
 				table.find(orderedDependencies, myScheduler._defaultPhase)
+			)
 
 			expect(orderedDependencies[mainIndex - 3]).toBe(pipelineOne)
 			expect(orderedDependencies[mainIndex - 2]).toBe(pipelineTwo)

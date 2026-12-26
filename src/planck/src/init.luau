@@ -1,3 +1,6 @@
+--!strict
+--!optimize 2
+
 local Phase = require(script.Phase) :: any
 local Pipeline = require(script.Pipeline) :: any
 local Scheduler = require(script.Scheduler) :: any
@@ -40,14 +43,16 @@ export type Pipeline = {
 	new: (debugName: string?) -> Pipeline,
 }
 
-type Plugin<U...> = {
-	build: (self: Plugin<U...>, scheduler: Scheduler<U...>) -> (),
-	[any]: any,
-} | {
-	build: (self: Plugin<U...>, scheduler: Scheduler<U...>) -> (),
-	cleanup: (self: Plugin<U...>) -> (),
-	[any]: any,
-}
+type Plugin<U...> =
+	{
+		build: (self: Plugin<U...>, scheduler: Scheduler<U...>) -> (),
+		[any]: any,
+	}
+	| {
+		build: (self: Plugin<U...>, scheduler: Scheduler<U...>) -> (),
+		cleanup: (self: Plugin<U...>) -> (),
+		[any]: any,
+	}
 
 export type Scheduler<U...> = {
 	addPlugin: (self: Scheduler<U...>, plugin: Plugin<U...>) -> Scheduler<U...>,

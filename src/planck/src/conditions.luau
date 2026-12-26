@@ -1,3 +1,6 @@
+--!strict
+--!optimize 2
+
 local utils = require(script.Parent.utils)
 local getConnectFunction = utils.getConnectFunction
 
@@ -7,7 +10,8 @@ type ConnectionLike = utils.ConnectionLike
 type ConnectFn<T, U...> = utils.ConnectFn<T, U...>
 type Callback<U...> = utils.Callback<U...>
 
-type Condition = () -> boolean
+type Predicate<U...> = (U...) -> boolean
+type Condition = Predicate<...any>
 
 --- @class Conditions
 ---
@@ -20,11 +24,12 @@ type Condition = () -> boolean
 --- A Throttle condition which checks whether the amount of
 --- time given has passed or not.
 local function timePassed(time: number): Condition
-	local storedTime
+	local storedTime: number?
 
 	return function()
-		if storedTime == nil or os.clock() - storedTime >= time then
-			storedTime = os.clock()
+		local now = os.clock()
+		if storedTime == nil or now - storedTime >= time then
+			storedTime = now
 			return true
 		end
 
@@ -51,13 +56,12 @@ end
 
 type CollectEvents<U...> = () -> () -> (number, U...)
 
-local conditionToCleanupFn = {}
+local conditionToCleanupFn: { [Condition]: () -> () } = {}
 
 -- how many systems, phases and pipelines of all schedulers use a condition
 local users: { [Condition]: number } = setmetatable({}, { __mode = "k" }) :: any
 -- what an isNot() condition wraps
-local inverted: { [Condition]: Condition } =
-	setmetatable({}, { __mode = "k" }) :: any
+local inverted: { [Condition]: Condition } = setmetatable({}, { __mode = "k" }) :: any
 
 local function useCondition(condition: Condition)
 	local count = users[condition] or 0
@@ -141,9 +145,9 @@ local function onEvent<U...>(
 	assert(connect, "Event passed to .onEvent is not valid")
 
 	local newEvent = false
-	local queue = {}
+	local queue: { { any } } = {}
 	-- how many arguments, for events that end with nil
-	local counts = {}
+	local counts: { number } = {}
 	local first, last = 1, 0
 
 	local connection: ConnectionLike?
@@ -159,7 +163,7 @@ local function onEvent<U...>(
 		connection = nil
 	end
 
-	local function callback(...)
+	local function callback(...: U...)
 		newEvent = true
 		last += 1
 		local args = { ... }
@@ -178,9 +182,11 @@ local function onEvent<U...>(
 			return true
 		end
 
-		table.clear(queue)
-		table.clear(counts)
-		first, last = 1, 0
+		if last > 0 then
+			table.clear(queue)
+			table.clear(counts)
+			first, last = 1, 0
+		end
 		return false
 	end
 
@@ -218,18 +224,18 @@ local function onEvent<U...>(
 end
 
 --- @within Conditions
---- @param condition () -> boolean
---- @return inverseCondition () -> boolean
+--- @param condition (U...) -> boolean
+--- @return inverseCondition (U...) -> boolean
 ---
 --- Inverses a given condition.
 
 -- selene: allow(unused_variable)
-local function isNot(condition: Condition, ...: any): Condition
-	local function inverse()
-		return not condition()
+local function isNot<U...>(condition: Predicate<U...>, ...: unknown): Predicate<U...>
+	local function inverse(...: U...)
+		return not condition(...)
 	end
 
-	inverted[inverse] = condition
+	inverted[inverse] = condition :: Condition
 	return inverse
 end
 

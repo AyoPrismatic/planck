@@ -1,4 +1,6 @@
---!nonstrict
+--!strict
+--!optimize 2
+
 local DependencyGraph = require(script.Parent.DependencyGraph)
 local Pipeline = require(script.Parent.Pipeline)
 local Phase = require(script.Parent.Phase)
@@ -17,12 +19,51 @@ local isValidEvent = utils.isValidEvent
 local getEventIdentifier = utils.getEventIdentifier
 local getEventSource = utils.getEventSource
 
--- Recent errors in Planks itself
-local recentLogs = {}
+type Phase = Phase.Phase
+type Pipeline = Pipeline.Pipeline
+type Dependency = Phase | Pipeline
+type Graph = DependencyGraph.DependencyGraph<Dependency>
+type SystemFn = utils.SystemFn
+type Condition = (...any) -> boolean
+type ConditionInput = Condition | { unknown }
+export type System = SystemFn | {
+	read system: SystemFn,
+	read phase: Phase?,
+	read name: string?,
+	read runConditions: { ConditionInput }?,
+}
+
+type SystemInfo = {
+	system: SystemFn,
+	phase: Phase,
+	name: string,
+	repeated: boolean,
+	lastTime: number?,
+	deltaTime: number?,
+	timeLastLogged: number?,
+	recentLogs: { [string]: boolean }?,
+	logs: { string },
+	_calls: { [string]: () -> ...any }?,
+}
+
+type EventGroup = {
+	identifier: string,
+	source: unknown,
+	event: unknown,
+	dependencyGraph: Graph,
+}
+
+type Plugin = {
+	build: (self: Plugin, scheduler: Scheduler) -> (),
+	cleanup: ((self: Plugin) -> ())?,
+}
+
+-- Recent errors in Planck itself
+local recentLogs: { [unknown]: boolean } = {}
 local timeLastLogged = os.clock()
 
 --- Tells if an error wasn't reported in the last 10 seconds
-local function isNewError(err): boolean
+local function isNewError(err: unknown): boolean
 	local now = os.clock()
 	if now - timeLastLogged > 10 then
 		timeLastLogged = now
@@ -64,13 +105,13 @@ Scheduler.Hooks = hooks.Hooks
 --- @param plugin PlanckPlugin
 ---
 --- Initializes a plugin with the scheduler, see the [Plugin Docs](/docs/plugins) for more information.
-function Scheduler:addPlugin(plugin)
+function Scheduler.addPlugin(self: Scheduler, plugin: Plugin): Scheduler
 	plugin:build(self)
 	table.insert(self._plugins, plugin)
 	return self
 end
 
-function Scheduler:_addHook(hook, fn)
+function Scheduler._addHook(self: Scheduler, hook: string, fn: hooks.Hook): ()
 	assert(self._hooks[hook], `Unknown Hook: {hook}`)
 	table.insert(self._hooks[hook], fn)
 
@@ -89,8 +130,8 @@ end
 ---
 --- Returns the time since the system was ran last.
 --- This must be used within a registered system.
-function Scheduler:getDeltaTime()
-	local systemFn = debug.info(2, "f")
+function Scheduler.getDeltaTime(self: Scheduler): number
+	local systemFn: SystemFn? = debug.info(2, "f")
 	local systemInfo = systemFn and self._systemInfo[systemFn]
 	if systemInfo then
 		return systemInfo.deltaTime or 0
@@ -108,24 +149,27 @@ function Scheduler:getDeltaTime()
 end
 
 -- Inspiration from https://github.com/matter-ecs/matter <3
-function Scheduler:_handleLogs(systemInfo, now)
-	if not systemInfo.timeLastLogged then
-		systemInfo.timeLastLogged = now
-		systemInfo.recentLogs = {}
-	elseif now - systemInfo.timeLastLogged > 10 then
+function Scheduler._handleLogs(
+	_self: Scheduler,
+	systemInfo: SystemInfo,
+	now: number
+): ()
+	local last = systemInfo.timeLastLogged
+	if not last or now - last > 10 then
 		systemInfo.timeLastLogged = now
 		systemInfo.recentLogs = {}
 	end
+	local logged = systemInfo.recentLogs :: { [string]: boolean }
 
-	local name = debug.info(systemInfo.system, "n")
+	local name: string = debug.info(systemInfo.system, "n")
 
 	for _, logMessage in systemInfo.logs do
-		if not systemInfo.recentLogs[logMessage] then
+		if not logged[logMessage] then
 			task.spawn(error, logMessage, 0)
 			warn(
 				`Planck: Error occurred in system{string.len(name) > 0 and ` '{name}'` or ""}, this error will be ignored for 10 seconds`
 			)
-			systemInfo.recentLogs[logMessage] = true
+			logged[logMessage] = true
 		end
 	end
 
@@ -140,7 +184,7 @@ end
 local DONE = {}
 
 --- A thread that runs systems, to notice when one yields
-local function createRunner(scheduler)
+local function createRunner(scheduler: Scheduler): thread
 	local runner = coroutine.create(function()
 		local success, err
 		while true do
@@ -166,7 +210,7 @@ local DEAD_MESSAGE = (function()
 	return select(2, coroutine.resume(dead))
 end)()
 
-local function callSystem(scheduler, systemInfo)
+local function callSystem(scheduler: Scheduler, systemInfo: SystemInfo)
 	local runner = scheduler._idleRunner or createRunner(scheduler)
 	-- a system which runs the scheduler needs another one
 	scheduler._idleRunner = nil
@@ -198,13 +242,13 @@ local function callSystem(scheduler, systemInfo)
 		coroutine.close(runner)
 	end
 
-	table.insert(systemInfo.logs, err)
+	table.insert(systemInfo.logs, err :: string)
 	hooks.systemError(scheduler, systemInfo, err)
 end
 
 --- The functions which call a system, through the hooks around it
-local function createCalls(scheduler, systemInfo)
-	local calls = {}
+local function createCalls(scheduler: Scheduler, systemInfo: SystemInfo)
+	local calls: { [string]: () -> ...any } = {}
 
 	function calls.system()
 		callSystem(scheduler, systemInfo)
@@ -225,7 +269,7 @@ local function createCalls(scheduler, systemInfo)
 	return calls
 end
 
-function Scheduler:runSystem(system)
+function Scheduler.runSystem(self: Scheduler, system: SystemFn): ()
 	local systemInfo = self._systemInfo[system]
 
 	if
@@ -238,6 +282,12 @@ function Scheduler:runSystem(system)
 		return
 	end
 
+	if not systemInfo then
+		error(
+			"Attempted to run a non-registered system, make sure it is added to the Scheduler"
+		)
+	end
+
 	local now = os.clock()
 
 	systemInfo.deltaTime = now - (systemInfo.lastTime or now)
@@ -245,9 +295,9 @@ function Scheduler:runSystem(system)
 
 	if self._hasCallHooks then
 		-- on the info itself: a weak table can't free values that lead to their key
-		local calls = systemInfo._calls
-		if not calls then
-			calls = createCalls(self, systemInfo)
+		local cached = systemInfo._calls
+		local calls = cached or createCalls(self, systemInfo)
+		if not cached then
 			systemInfo._calls = calls
 		end
 
@@ -278,7 +328,7 @@ function Scheduler:runSystem(system)
 	end
 end
 
-function Scheduler:runPhase(phase)
+function Scheduler.runPhase(self: Scheduler, phase: Dependency): ()
 	if self:_canRun(phase) == false then
 		return
 	end
@@ -306,15 +356,16 @@ function Scheduler:runPhase(phase)
 	end
 
 	-- and what was added after it is only in the new list
-	local last, visited = systems, nil
-	while phaseToSystems[phase] ~= last do
-		if not visited then
-			visited = {}
-			for _, system in systems do
-				visited[system] = true
-			end
-		end
+	if phaseToSystems[phase] == systems then
+		return
+	end
+	local visited: { [SystemFn]: boolean } = {}
+	for _, system in systems do
+		visited[system] = true
+	end
 
+	local last = systems
+	while phaseToSystems[phase] ~= last do
 		last = phaseToSystems[phase]
 		for _, system in last do
 			if
@@ -332,19 +383,21 @@ function Scheduler:runPhase(phase)
 	end
 end
 
-function Scheduler:runPipeline(pipeline)
+function Scheduler.runPipeline(self: Scheduler, pipeline: Pipeline): boolean
 	if self:_canRun(pipeline) == false then
 		return false
 	end
 
 	-- a scheduler can have its own version of a pipeline
 	local dependencyGraph = self._pipelineGraphs[pipeline]
-		or pipeline.dependencyGraph
-	local orderedList = dependencyGraph:getOrderedList()
-	assert(
-		orderedList,
-		`Pipeline {pipeline} contains a circular dependency, check it's Phases`
-	)
+	local orderedList = if dependencyGraph
+		then dependencyGraph:getOrderedList()
+		else pipeline.dependencyGraph:getOrderedList()
+	if not orderedList then
+		error(
+			`Pipeline {pipeline} contains a circular dependency, check it's Phases`
+		)
+	end
 
 	for _, phase in orderedList do
 		self:runPhase(phase)
@@ -353,12 +406,15 @@ function Scheduler:runPipeline(pipeline)
 	return true
 end
 
-function Scheduler:_canRun(dependent)
-	local conditions = self._runIfConditions[dependent]
+function Scheduler._canRun(
+	self: Scheduler,
+	dependent: Dependency | SystemFn
+): boolean
+	local runConditions = self._runIfConditions[dependent]
 
-	if conditions then
+	if runConditions then
 		local args = self._vargs
-		for _, runIf in conditions do
+		for _, runIf in runConditions do
 			if runIf(table.unpack(args, 1, args.n)) == false then
 				return false
 			end
@@ -389,7 +445,10 @@ end
 ---
 --- Runs the System, passing in the arguments of the Scheduler, `U...`.
 
-function Scheduler:run(dependent)
+function Scheduler.run(
+	self: Scheduler,
+	dependent: Dependency | System
+): Scheduler
 	if not dependent then
 		error("No dependent specified in Scheduler:run(_)")
 	end
@@ -403,9 +462,9 @@ function Scheduler:run(dependent)
 	if systemFn then
 		self:runSystem(systemFn)
 	elseif isPhase(dependent) then
-		self:runPhase(dependent)
+		self:runPhase(dependent :: Phase)
 	elseif isPipeline(dependent) then
-		self:runPipeline(dependent)
+		self:runPipeline(dependent :: Pipeline)
 	else
 		error("Unknown dependent passed into Scheduler:run(unknown)")
 	end
@@ -431,7 +490,7 @@ end
 --- Pipelines/Phases in these groups are still ordered by their dependencies
 --- and by the order of insertion.
 --- :::
-function Scheduler:runAll()
+function Scheduler.runAll(self: Scheduler): Scheduler
 	local orderedDefaults = self._defaultDependencyGraph:getOrderedList()
 	assert(
 		orderedDefaults,
@@ -447,10 +506,11 @@ function Scheduler:runAll()
 
 	for _, group in self._eventGroups do
 		local orderedList = group.dependencyGraph:getOrderedList()
-		assert(
-			orderedList,
-			`Event Group '{group.identifier}' contains a circular dependency, check your Pipelines/Phases`
-		)
+		if not orderedList then
+			error(
+				`Event Group '{group.identifier}' contains a circular dependency, check your Pipelines/Phases`
+			)
+		end
 		for _, dependency in orderedList do
 			self:run(dependency)
 		end
@@ -509,7 +569,12 @@ end
 ---     :insert(myPipeline, RunService, "Heartbeat")
 --- ```
 
-function Scheduler:insert(dependency, instance, event)
+function Scheduler.insert(
+	self: Scheduler,
+	dependency: Dependency,
+	instance: unknown?,
+	event: unknown?
+): Scheduler
 	assert(
 		isPhase(dependency) or isPipeline(dependency),
 		"Unknown dependency passed to Scheduler:insert(unknown, _, _)"
@@ -556,7 +621,11 @@ end
 --- ordering the Pipeline explicitly by setting the after Phase/Pipeline
 --- as a dependent.
 
-function Scheduler:insertAfter(dependent, after)
+function Scheduler.insertAfter(
+	self: Scheduler,
+	dependent: Dependency,
+	after: Dependency
+): Scheduler
 	assert(
 		isPhase(after) or isPipeline(after),
 		"Unknown dependency passed in Scheduler:insertAfter(_, unknown)"
@@ -596,7 +665,11 @@ end
 --- ordering the Pipeline explicitly by setting the before Phase/Pipeline
 --- as a dependency.
 
-function Scheduler:insertBefore(dependent, before)
+function Scheduler.insertBefore(
+	self: Scheduler,
+	dependent: Dependency,
+	before: Dependency
+): Scheduler
 	assert(
 		isPhase(before) or isPipeline(before),
 		"Unknown dependency passed in Scheduler:insertBefore(_, unknown)"
@@ -624,7 +697,11 @@ end
 ---
 --- Adds the System to the Scheduler, scheduling it to be ran
 --- implicitly within the provided Phase or on the default Main phase.
-function Scheduler:addSystem(system, phase)
+function Scheduler.addSystem(
+	self: Scheduler,
+	system: System,
+	phase: Phase?
+): Scheduler
 	local systemFn = getSystem(system)
 
 	if not systemFn then
@@ -636,22 +713,16 @@ function Scheduler:addSystem(system, phase)
 		name = system.name
 	end
 
-	local systemInfo = {
+	local systemInfo: SystemInfo = {
 		system = systemFn,
-		phase = phase,
+		phase = phase
+			or (if type(system) == "table" then system.phase else nil)
+			or self._defaultPhase,
 		name = name,
 		logs = {},
 		-- the function is in the schedule more than once
 		repeated = self._systemInfo[systemFn] ~= nil,
 	}
-
-	if not phase then
-		if type(system) == "table" and system.phase then
-			systemInfo.phase = system.phase
-		else
-			systemInfo.phase = self._defaultPhase
-		end
-	end
 
 	self._systemInfo[systemFn] = systemInfo
 
@@ -679,7 +750,11 @@ end
 ---
 --- Adds the Systems to the Scheduler, scheduling them to be ran
 --- implicitly within the provided Phase or on the default Main phase.
-function Scheduler:addSystems(systems, phase)
+function Scheduler.addSystems(
+	self: Scheduler,
+	systems: { System },
+	phase: Phase?
+): Scheduler
 	if type(systems) ~= "table" then
 		error("Unknown systems passed to Scheduler:addSystems(unknown, phase?)")
 	end
@@ -714,11 +789,15 @@ end
 --- @param newPhase Phase
 ---
 --- Changes the Phase that this system is scheduled on.
-function Scheduler:editSystem(system, newPhase)
+function Scheduler.editSystem(
+	self: Scheduler,
+	system: System,
+	newPhase: Phase
+): Scheduler
 	local systemFn = getSystem(system)
-	local systemInfo = self._systemInfo[systemFn]
+	local systemInfo = systemFn and self._systemInfo[systemFn]
 	assert(
-		systemInfo,
+		systemFn and systemInfo,
 		"Attempt to remove a non-exist system in Scheduler:removeSystem(_)"
 	)
 
@@ -755,11 +834,11 @@ end
 --- @param system System
 ---
 --- Removes the System from the Scheduler.
-function Scheduler:removeSystem(system)
+function Scheduler.removeSystem(self: Scheduler, system: System): Scheduler
 	local systemFn = getSystem(system)
-	local systemInfo = self._systemInfo[systemFn]
+	local systemInfo = systemFn and self._systemInfo[systemFn]
 	assert(
-		systemInfo,
+		systemFn and systemInfo,
 		"Attempt to remove a non-exist system in Scheduler:removeSystem(_)"
 	)
 
@@ -800,11 +879,15 @@ end
 --- @param new System
 ---
 --- Replaces the System with a new System.
-function Scheduler:replaceSystem(old, new)
+function Scheduler.replaceSystem(
+	self: Scheduler,
+	old: System,
+	new: System
+): Scheduler
 	local oldSystemFn = getSystem(old)
-	local oldSystemInfo = self._systemInfo[oldSystemFn]
+	local oldSystemInfo = oldSystemFn and self._systemInfo[oldSystemFn]
 	assert(
-		oldSystemInfo,
+		oldSystemFn and oldSystemInfo,
 		"Attempt to replace a non-existent system in Scheduler:replaceSystem(unknown, _)"
 	)
 
@@ -819,8 +902,7 @@ function Scheduler:replaceSystem(old, new)
 	local index = table.find(systems, oldSystemFn)
 	assert(index, "Unable to find system within phase")
 
-	table.remove(systems, index)
-	table.insert(systems, index, newSystemFn)
+	systems[index] = newSystemFn
 
 	local copy = table.clone(oldSystemInfo)
 
@@ -874,11 +956,20 @@ end
 --- Adds a Run Condition which the Scheduler will check before
 --- any Systems within any Phases apart of this Pipeline are ran.\
 
-function Scheduler:addRunCondition(dependent, fn)
-	local system = getSystem(dependent)
-	if system then
-		dependent = system
-	end
+-- selene: allow(unused_variable)
+function Scheduler.addRunCondition(
+	self: Scheduler,
+	target: Dependency | System,
+	input: ConditionInput,
+	...: unknown
+): Scheduler
+	-- Roblox-TS may box onEvent's multiple results. Keep callable objects intact.
+	local fn = if type(input) == "table" and getmetatable(input) == nil
+		then input[1] :: Condition
+		else input :: Condition
+
+	local system = getSystem(target)
+	local dependent = system or target :: Dependency
 
 	assert(
 		system or isPhase(dependent) or isPipeline(dependent),
@@ -905,8 +996,12 @@ end
 
 --- Makes a pipeline that runs on an event the default group of this scheduler.
 --- What was in the old default group runs before the new default phase.
-function Scheduler:_setDefaultPipeline(pipeline, phase)
-	local dependencyGraph = pipeline.dependencyGraph:clone()
+function Scheduler._setDefaultPipeline(
+	self: Scheduler,
+	pipeline: Pipeline,
+	phase: Phase
+): ()
+	local dependencyGraph = pipeline.dependencyGraph:clone() :: Graph
 
 	local previous
 	for _, dependency in self._defaultDependencyGraph:getOrderedList() or {} do
@@ -931,9 +1026,9 @@ function Scheduler:_setDefaultPipeline(pipeline, phase)
 	self._defaultPhase = phase
 end
 
-function Scheduler:_addBuiltins()
+function Scheduler._addBuiltins(self: Scheduler): ()
 	self._defaultPhase = Phase.new("Default")
-	self._defaultDependencyGraph = DependencyGraph.new()
+	self._defaultDependencyGraph = DependencyGraph.new() :: Graph
 
 	self._defaultDependencyGraph:insert(Pipeline.Startup)
 	self._defaultDependencyGraph:insert(self._defaultPhase)
@@ -946,7 +1041,11 @@ function Scheduler:_addBuiltins()
 	end
 end
 
-function Scheduler:_scheduleEvent(instance, event)
+function Scheduler._scheduleEvent(
+	self: Scheduler,
+	instance: unknown,
+	event: unknown
+): Graph
 	local identifier = getEventIdentifier(instance, event)
 	local connect = utils.getConnectFunction(instance, event)
 	assert(
@@ -954,7 +1053,7 @@ function Scheduler:_scheduleEvent(instance, event)
 		"Couldn't connect to event as no valid connect methods were found! Ensure the passed event has a 'Connect' or an 'on' method!"
 	)
 
-	local dependencyGraph = DependencyGraph.new()
+	local dependencyGraph = DependencyGraph.new() :: Graph
 
 	local callback = function()
 		local orderedList = dependencyGraph:getOrderedList()
@@ -999,7 +1098,11 @@ function Scheduler:_scheduleEvent(instance, event)
 	return dependencyGraph
 end
 
-function Scheduler:_getEventDependencyGraph(instance, event)
+function Scheduler._getEventDependencyGraph(
+	self: Scheduler,
+	instance: unknown,
+	event: unknown
+): Graph
 	local source, sourceEvent = getEventSource(instance, event)
 
 	for _, group in self._eventGroups do
@@ -1011,7 +1114,10 @@ function Scheduler:_getEventDependencyGraph(instance, event)
 	return self:_scheduleEvent(instance, event)
 end
 
-function Scheduler:_getGraphOfDependency(dependency)
+function Scheduler._getGraphOfDependency(
+	self: Scheduler,
+	dependency: Dependency
+): Graph
 	if table.find(self._defaultDependencyGraph.nodes, dependency) then
 		return self._defaultDependencyGraph
 	end
@@ -1044,13 +1150,13 @@ end
 --- These plugins are unable to properly be cleaned up, use
 --- them with caution.
 --- :::
-function Scheduler:cleanup()
+function Scheduler.cleanup(self: Scheduler): ()
 	if self._cleaned then
 		return
 	end
 	self._cleaned = true
 
-	local function attempt(fn, ...)
+	local function attempt(fn: (...any) -> ...any, ...: any)
 		local success, err = pcall(fn, ...)
 		if not success then
 			warn("Planck: Error occurred during cleanup:", err)
@@ -1085,7 +1191,7 @@ end
 ---
 --- Creates a new Scheduler, the args passed will be passed to
 --- any System anytime it is ran by the Scheduler.
-function Scheduler.new(...)
+function Scheduler.new(...: any): Scheduler
 	local self = {}
 
 	self._hooks = {}
@@ -1108,17 +1214,40 @@ function Scheduler.new(...)
 
 	self._plugins = {}
 
-	setmetatable(self, Scheduler)
+	local scheduler = setmetatable(self, Scheduler) :: Scheduler
 
 	for _, hookName in hooks.Hooks do
-		if not self._hooks[hookName] then
-			self._hooks[hookName] = {}
+		if not scheduler._hooks[hookName] then
+			scheduler._hooks[hookName] = {}
 		end
 	end
 
-	self:_addBuiltins()
+	scheduler:_addBuiltins()
 
-	return self
+	return scheduler
 end
+
+type Scheduler = setmetatable<{
+	_hooks: { [string]: { hooks.Hook } },
+	_vargs: { [number]: any, n: number },
+	_eventGroups: { EventGroup },
+	_pipelineGraphs: { [Pipeline]: Graph },
+	_eventDependencyGraphs: { [string]: Graph },
+	_connectedEvents: { [string]: utils.ConnectionLike | boolean },
+	_phaseToSystems: { [Dependency]: { SystemFn } },
+	_systemInfo: { [SystemFn]: SystemInfo },
+	_lastDeltaTimes: { [SystemFn]: number },
+	_runIfConditions: { [Dependency | SystemFn]: { Condition } },
+	_runsOnce: { [Dependency | SystemFn]: boolean },
+	_editObservers: { (SystemInfo) -> () },
+	_plugins: { Plugin },
+	_defaultPhase: Phase,
+	_defaultDependencyGraph: Graph,
+	_defaultPipeline: Pipeline?,
+	_idleRunner: thread?,
+	_started: boolean?,
+	_cleaned: boolean?,
+	_hasCallHooks: boolean?,
+}, typeof(Scheduler)>
 
 return Scheduler

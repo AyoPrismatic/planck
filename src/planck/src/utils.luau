@@ -1,28 +1,19 @@
-type Phase = any
-type Pipeline = any
+--!strict
+--!optimize 2
 
-type SystemFn<U...> = ((U...) -> any) | ((U...) -> ())
+export type SystemFn = (...any) -> ...any
 
-type SystemTable<U...> = {
-	system: SystemFn<U...>,
-	phase: Phase?,
-	[any]: any,
-}
-
-type System<U...> = SystemFn<U...> | SystemTable<U...>
-
-local function getSystem<U...>(system: any): SystemTable<U...>?
+local function getSystem(system: unknown): SystemFn?
 	if type(system) == "function" then
-		return system
+		return system :: SystemFn
 	elseif type(system) == "table" and system.system then
-		return system.system
-	else
-		return nil
+		return system.system :: SystemFn
 	end
+	return nil
 end
 
-local function getSystemName(system: any): string
-	local name = debug.info(system, "n")
+local function getSystemName(system: SystemFn): string
+	local name: string = debug.info(system, "n")
 	if not name or string.len(name) == 0 then
 		local source, line = debug.info(system, "sl")
 		name = `{source}:{line}`
@@ -31,7 +22,7 @@ local function getSystemName(system: any): string
 	return name
 end
 
-local function isPhase(phase: any): Phase?
+local function isPhase(phase: unknown): { read _type: "phase" }?
 	if type(phase) == "table" and phase._type == "phase" then
 		return phase
 	else
@@ -39,7 +30,7 @@ local function isPhase(phase: any): Phase?
 	end
 end
 
-local function isPipeline(pipeline: any): Pipeline?
+local function isPipeline(pipeline: unknown): { read _type: "pipeline" }?
 	if type(pipeline) == "table" and pipeline._type == "pipeline" then
 		return pipeline
 	else
@@ -97,15 +88,14 @@ local function disconnectEvent(connection: ConnectionLike)
 		connection()
 		return
 	elseif typeof(connection) == "RBXScriptConnection" then
-		connection:Disconnect()
+		(connection :: RBXScriptConnection):Disconnect()
 		return
 	elseif type(connection) == "table" then
+		local object = connection :: { [string]: unknown }
 		for _, method in EVENT_DISCONNECT_METHODS do
-			if
-				connection[method]
-				and type(connection[method]) == "function"
-			then
-				connection[method](connection)
+			local disconnect = object[method]
+			if type(disconnect) == "function" then
+				(disconnect :: (unknown) -> ())(connection)
 				return
 			end
 		end
@@ -116,19 +106,23 @@ export type Callback<U...> = (U...) -> ...any
 export type ConnectFn<T, U...> = (callback: (U...) -> ...any) -> T
 export type GenericTable = { [any]: any }
 
-export type SignalLike<U...> = {
-	connect: (self: SignalLike<U...>, Callback<U...>, ...any?) -> any,
-	[any]: any,
-} | {
-	Connect: (self: SignalLike<U...>, Callback<U...>, ...any?) -> any,
-	[any]: any,
-} | {
-	on: (self: SignalLike<U...>, Callback<U...>, ...any?) -> any,
-	[any]: any,
-} | {
-	On: (self: SignalLike<U...>, Callback<U...>, ...any?) -> any,
-	[any]: any,
-}
+export type SignalLike<U...> =
+	{
+		connect: (self: SignalLike<U...>, Callback<U...>, ...any?) -> any,
+		[any]: any,
+	}
+	| {
+		Connect: (self: SignalLike<U...>, Callback<U...>, ...any?) -> any,
+		[any]: any,
+	}
+	| {
+		on: (self: SignalLike<U...>, Callback<U...>, ...any?) -> any,
+		[any]: any,
+	}
+	| {
+		On: (self: SignalLike<U...>, Callback<U...>, ...any?) -> any,
+		[any]: any,
+	}
 
 type GetConnectFn<U...> =
 	-- RBXScriptSignal & nil
@@ -150,12 +144,17 @@ type GetConnectFn<U...> =
 	) -> ConnectFn<T, U...>)
 	-- connectable function
 	& (<T>((Callback<U...>, ...any) -> T) -> ConnectFn<T, U...>)
+	-- Dynamic event lookup can also fail validation.
+	& ((unknown, unknown) -> ConnectFn<ConnectionLike?, ...any>?)
 
 -- This function is inspired by useEvent in Matter, a library by evaera (https://github.com/evaera)
 -- License: Copyright (c) 2021 Eryn L. K., MIT License
 -- Source: https://github.com/matter-ecs/matter/blob/main/lib/hooks/useEvent.luau
-local function getConnectFunction(instance, event)
-	local eventInstance = instance
+local function getConnectFunction(
+	instance: unknown,
+	event: unknown
+): ConnectFn<any, ...any>?
+	local eventInstance: unknown = instance
 
 	if typeof(event) == "RBXScriptSignal" or type(event) == "table" then
 		eventInstance = event
@@ -164,34 +163,39 @@ local function getConnectFunction(instance, event)
 	end
 
 	if type(eventInstance) == "function" then
+		local connect = eventInstance :: (...any) -> any
 		-- a method has a parameter for its object, next to the callback
-		if type(event) == "string" and debug.info(eventInstance, "a") >= 2 then
-			return function(callback)
-				return eventInstance(instance, callback)
+		if type(event) == "string" and debug.info(connect, "a") >= 2 then
+			return function(callback: Callback<...any>): any
+				return connect(instance, callback)
 			end
 		end
 
-		return eventInstance
+		return connect
 	elseif typeof(eventInstance) == "RBXScriptSignal" then
-		return function(callback)
-			return eventInstance:Connect(callback)
+		return function(callback: Callback<...any>): any
+			return (eventInstance :: RBXScriptSignal):Connect(callback)
 		end
 	end
 
 	if type(eventInstance) == "table" then
+		local object = eventInstance :: GenericTable
 		if type(event) == "function" then
-			return function(callback)
-				return event(eventInstance, callback)
+			return function(callback: Callback<...any>): any
+				return (event :: (GenericTable, Callback<...any>) -> any)(
+					object,
+					callback
+				)
 			end
 		end
 
 		for _, method in EVENT_CONNECT_METHODS do
-			if type(eventInstance[method]) ~= "function" then
+			if type(object[method]) ~= "function" then
 				continue
 			end
 
-			return function(callback)
-				return eventInstance[method](eventInstance, callback)
+			return function(callback: Callback<...any>): any
+				return object[method](eventInstance, callback)
 			end
 		end
 	end

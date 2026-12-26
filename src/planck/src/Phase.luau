@@ -1,3 +1,6 @@
+--!strict
+--!optimize 2
+
 --- @class Phase
 ---
 --- Phases represent tags that tell the scheduler when to
@@ -5,7 +8,7 @@
 local Phase = {}
 Phase.__index = Phase
 
-function Phase:__tostring()
+function Phase.__tostring(self: Phase)
 	return self._name
 end
 
@@ -13,13 +16,13 @@ end
 ---
 --- Creates a new Phase, with an optional name to use for debugging.
 --- When no name is provided, the script and line number will be used.
-function Phase.new(name: string?)
+function Phase.new(name: string?): Phase
 	if not name then
 		local source, line = debug.info(2, "sl")
 		name = `{source}:{line}`
 	end
 	return setmetatable({
-		_name = name,
+		_name = name :: string,
 		_type = "phase",
 	}, Phase)
 end
@@ -40,5 +43,10 @@ end
 Phase.PreStartup = Phase.new("PreStartup")
 Phase.Startup = Phase.new("Startup")
 Phase.PostStartup = Phase.new("PostStartup")
+
+export type Phase = setmetatable<{
+	_name: string,
+	_type: "phase",
+}, typeof(Phase)>
 
 return Phase
